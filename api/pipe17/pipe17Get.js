@@ -90,6 +90,8 @@ const pipe17Get = async (
     return rejectResponse;
   }
 
+  let failedResponse = null;
+
   const getter = new Getter(
     {
       args: [credsPayload, url, itemsKey],
@@ -102,6 +104,7 @@ const pipe17Get = async (
       func: pipe17GetPacket,
       digester: (response) => {
         if (!response?.ok) {
+          failedResponse = response;
           return [];
         }
 
@@ -119,6 +122,10 @@ const pipe17Get = async (
   }
 
   const data = await getter.run({ returnAll: true });
+
+  if (failedResponse) {
+    return failedResponse;
+  }
 
   return {
     ok: true,
