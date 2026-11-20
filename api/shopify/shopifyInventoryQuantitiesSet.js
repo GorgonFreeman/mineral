@@ -80,7 +80,10 @@ const shopifyInventoryQuantitiesSetChunk = async (
           },
         },
       },
-      returnSchema: `inventoryAdjustmentGroup { ${ inventoryAdjustmentGroupReturnAttrs } }`,
+      returnSchema: `
+        inventoryAdjustmentGroup { ${ inventoryAdjustmentGroupReturnAttrs } }
+        userErrors { field message code }
+      `,
       apiVersion,
       idempotencyKey,
     },
