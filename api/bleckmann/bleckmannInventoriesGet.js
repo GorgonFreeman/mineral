@@ -107,13 +107,15 @@ const bleckmannInventoriesGet = async (
 
   const data = await getter.run({ returnAll: true });
 
-  if (failedResponse) {
+  // Keep partial catalogue on a late page failure — discarding it forces per-SKU fallback
+  if (failedResponse && !data.length) {
     return failedResponse;
   }
 
   return {
     ok: true,
     data,
+    ...(failedResponse ? { warning: failedResponse } : {}),
   };
 };
 
