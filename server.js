@@ -10,6 +10,7 @@ const {
   listenOrOfferKillPort,
 } = require('./server.utils');
 const { getWorkspace, setWorkspace, loadWorkspaceEnv, toAbsolutePath } = require('./api/workspace');
+const { HOSTED } = require('./api/constants');
 const { getApiDirs, readCliFlag } = require('./cli');
 const { getFuncApiConfig } = require('./hosting/hosting.utils');
 const { MINERAL_API_DIR } = require('./hosting/handlerPaths');
@@ -134,31 +135,33 @@ const loadHandlers = (config) => {
 // --- HTTP ---
 
 const createServer = (handlers) => http.createServer(async (req, res) => {
-  if (req.method === 'GET' && req.url === '/') {
-    respondJson(res, 200, {
-      ok: true,
-      data: {
-        routes: [...handlers.keys()].sort(),
-        workspace: getWorkspace(),
-      },
-    });
-    return;
-  }
-
+  const startedAt = HOSTED ? null : Date.now();
   const route = (req.url || '/').split('?')[0];
-  const handler = handlers.get(route);
-  if (!handler) {
-    respondJson(res, 404, {
-      ok: false,
-      error: {
-        code: 'NOT_FOUND',
-        message: `No handler found for route ${ route }`,
-      },
-    });
-    return;
-  }
 
   try {
+    if (req.method === 'GET' && req.url === '/') {
+      respondJson(res, 200, {
+        ok: true,
+        data: {
+          routes: [...handlers.keys()].sort(),
+          workspace: getWorkspace(),
+        },
+      });
+      return;
+    }
+
+    const handler = handlers.get(route);
+    if (!handler) {
+      respondJson(res, 404, {
+        ok: false,
+        error: {
+          code: 'NOT_FOUND',
+          message: `No handler found for route ${ route }`,
+        },
+      });
+      return;
+    }
+
     const body = await getRequestBody(req);
     const args = argsFromBody(body);
     const result = handler.usesFuncApi
@@ -180,6 +183,10 @@ const createServer = (handlers) => http.createServer(async (req, res) => {
         details: errorToReadable(error),
       },
     });
+  } finally {
+    if (startedAt !== null) {
+      console.log(route, `${ Date.now() - startedAt }ms`);
+    }
   }
 });
 
