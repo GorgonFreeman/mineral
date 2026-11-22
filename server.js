@@ -11,6 +11,7 @@ const {
 } = require('./server.utils');
 const { getWorkspace, setWorkspace, loadWorkspaceEnv, toAbsolutePath } = require('./api/workspace');
 const { HOSTED } = require('./api/constants');
+const { Timer } = require('./api/utils');
 const { getApiDirs, readCliFlag } = require('./cli');
 const { getFuncApiConfig } = require('./hosting/hosting.utils');
 const { MINERAL_API_DIR } = require('./hosting/handlerPaths');
@@ -135,7 +136,7 @@ const loadHandlers = (config) => {
 // --- HTTP ---
 
 const createServer = (handlers) => http.createServer(async (req, res) => {
-  const startedAt = HOSTED ? null : Date.now();
+  const timer = HOSTED ? null : new Timer();
   const route = (req.url || '/').split('?')[0];
 
   try {
@@ -184,8 +185,9 @@ const createServer = (handlers) => http.createServer(async (req, res) => {
       },
     });
   } finally {
-    if (startedAt !== null) {
-      console.log(route, `${ Date.now() - startedAt }ms`);
+    if (timer) {
+      const routeName = route.replace(/^\//, '') || '/';
+      console.log(`${ routeName } took ${ timer.getTime({ readable: true }) }`);
     }
   }
 });

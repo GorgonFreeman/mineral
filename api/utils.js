@@ -794,6 +794,58 @@ const timeMs = {
   yearsish: (number) => number * 1000 * 60 * 60 * 24 * 365,
 };
 
+const readableTimeFromMs = (ms) => {
+  let readableMs = ms;
+
+  let readableSeconds = Math.floor(readableMs / 1000);
+  readableMs -= readableSeconds * 1000;
+
+  let readableMinutes = Math.floor(readableSeconds / 60);
+  readableSeconds -= readableMinutes * 60;
+
+  let readableHours = Math.floor(readableMinutes / 60);
+  readableMinutes -= readableHours * 60;
+
+  let readableDays = Math.floor(readableHours / 24);
+  readableHours -= readableDays * 24;
+
+  // Drop leading zero units only — keep middle zeros (e.g. 1m 0s 43ms)
+  const units = [
+    [readableDays, 'd'],
+    [readableHours, 'h'],
+    [readableMinutes, 'm'],
+    [readableSeconds, 's'],
+    [readableMs, 'ms'],
+  ];
+
+  const parts = [];
+  let started = false;
+  for (const [value, label] of units) {
+    if (!started && !value && label !== 'ms') {
+      continue;
+    }
+    started = true;
+    parts.push(`${ value }${ label }`);
+  }
+
+  return parts.join(' ');
+};
+
+class Timer {
+  constructor() {
+    this.start = Date.now();
+  }
+
+  getTime({ readable = false } = {}) {
+    const diff = Date.now() - this.start;
+    return readable ? readableTimeFromMs(diff) : diff;
+  }
+
+  reset() {
+    this.start = Date.now();
+  }
+}
+
 const responseArrayToResponse = (responses, { flatten = false } = {}) => {
   if (responses.length === 1) {
     return responses[0];
@@ -1614,6 +1666,8 @@ const toSnakeCase = (string) => {
 module.exports = {
   wait,
   timeMs,
+  readableTimeFromMs,
+  Timer,
   objHasAny,
   objHasAll,
   capitaliseString,
