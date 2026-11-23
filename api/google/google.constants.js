@@ -4,6 +4,7 @@ const GOOGLE_SCOPES = {
   calendar: ['https://www.googleapis.com/auth/calendar'],
   analytics: ['https://www.googleapis.com/auth/analytics'],
   gmailSettings: ['https://www.googleapis.com/auth/gmail.settings.basic'],
+  gmailReadonly: ['https://www.googleapis.com/auth/gmail.readonly'],
 };
 
 const MAX_PER_PAGE = 1000;
