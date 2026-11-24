@@ -1,10 +1,14 @@
 const fs = require('fs');
+const os = require('os');
 const path = require('path');
 const readline = require('readline');
 const { execSync } = require('child_process');
+const dotenv = require('dotenv');
 
 const mineralRoot = path.join(__dirname, '..');
 const packageJsonPath = path.join(mineralRoot, 'package.json');
+
+dotenv.config({ path: path.join(mineralRoot, '.env'), });
 
 const readPackageJson = () => JSON.parse(fs.readFileSync(packageJsonPath, 'utf8'));
 
@@ -34,29 +38,114 @@ const bumpPatch = (version) => {
   return [major, minor, patch + 1].join('.');
 };
 
+const npmEnv = () => ({
+  ...process.env,
+});
+
 const getPublishedVersion = () => {
   try {
     return execSync('npm view @foxtware/mineral version', {
       cwd: mineralRoot,
       encoding: 'utf8',
+      env: npmEnv(),
     }).trim();
   } catch {
     return '';
   }
 };
 
+const ask = async (question) => {
+  const rl = readline.createInterface({
+    input: process.stdin,
+    output: process.stdout,
+  });
+
+  const answer = await new Promise((resolve) => {
+    rl.question(question, resolve);
+  });
+
+  rl.close();
+  return answer.trim();
+};
+
+const askWithDefault = async (question, defaultAnswer) => {
+  const answer = await ask(`${ question } [${ defaultAnswer }] `);
+  return answer || defaultAnswer;
+};
+
+const otpFromArgv = () => {
+  const otpArg = process.argv.find((arg) => arg.startsWith('--otp='));
+  if (otpArg) {
+    return otpArg.slice('--otp='.length).trim();
+  }
+
+  const otpFlagIndex = process.argv.indexOf('--otp');
+  if (otpFlagIndex !== -1) {
+    return String(process.argv[otpFlagIndex + 1] || '').trim();
+  }
+
+  return '';
+};
+
+// Prefer CLI, then NPM_OTP / npm_config_otp. Prompt only when publish requires it.
+const resolveOtp = async ({ forcePrompt = false } = {}) => {
+  const fromEnvOrArg = otpFromArgv() || process.env.NPM_OTP || process.env.npm_config_otp || '';
+  if (fromEnvOrArg) {
+    return fromEnvOrArg;
+  }
+
+  if (!forcePrompt || !process.stdin.isTTY) {
+    return '';
+  }
+
+  return ask('npm one-time password (OTP): ');
+};
+
+const isOtpRequired = (message) => (
+  message.includes('EOTP')
+  || message.includes('one-time password')
+  || message.includes('OTP')
+  || message.includes('two-factor')
+  || message.includes('2FA')
+);
+
+const applyNpmToken = () => {
+  const token = (process.env.NPM_TOKEN || '').trim();
+  if (!token) {
+    return null;
+  }
+
+  const npmrcPath = path.join(os.tmpdir(), `foxtware-mineral-npmrc-${ process.pid }`);
+  fs.writeFileSync(
+    npmrcPath,
+    `//registry.npmjs.org/:_authToken=${ token }\n`,
+    { mode: 0o600, },
+  );
+  process.env.npm_config_userconfig = npmrcPath;
+  return npmrcPath;
+};
+
 const ensureLoggedIn = () => {
   try {
-    execSync('npm whoami', {
+    const whoami = execSync('npm whoami', {
       cwd: mineralRoot,
       encoding: 'utf8',
       stdio: 'pipe',
-    });
+      env: npmEnv(),
+    }).trim();
+    console.log(`npm whoami: ${ whoami }`);
   } catch {
+    if (process.env.NPM_TOKEN) {
+      throw new Error(
+        'NPM_TOKEN is set in mineral/.env but npm whoami failed. Check the token can access @foxtware/mineral.',
+      );
+    }
+
     console.log('Not logged in to npm. Running `npm login`…');
     execSync('npm login', {
       cwd: mineralRoot,
       stdio: 'inherit',
+      env: npmEnv(),
     });
 
     try {
@@ -64,33 +153,27 @@ const ensureLoggedIn = () => {
         cwd: mineralRoot,
         encoding: 'utf8',
         stdio: 'pipe',
+        env: npmEnv(),
       });
     } catch {
-      throw new Error('Still not logged in to npm. Use an account that can publish @foxtware/mineral.');
+      throw new Error(
+        'Still not logged in to npm. Set NPM_TOKEN in mineral/.env (automation token preferred) or run npm login.',
+      );
     }
   }
 };
 
-const askWithDefault = async (question, defaultAnswer) => {
-  const rl = readline.createInterface({
-    input: process.stdin,
-    output: process.stdout,
-  });
+const tryPublish = ({ otp } = {}) => {
+  const publishCommand = otp
+    ? `npm publish --otp=${ otp }`
+    : 'npm publish';
 
-  const answer = await new Promise((resolve) => {
-    rl.question(`${ question } [${ defaultAnswer }] `, resolve);
-  });
-
-  rl.close();
-  return answer.trim() || defaultAnswer;
-};
-
-const tryPublish = () => {
   try {
-    const output = execSync('npm publish', {
+    const output = execSync(publishCommand, {
       cwd: mineralRoot,
       encoding: 'utf8',
       stdio: ['inherit', 'pipe', 'pipe'],
+      env: npmEnv(),
     });
 
     if (output) {
@@ -118,48 +201,76 @@ const tryPublish = () => {
       return { ok: false, stagedConflict: true, };
     }
 
+    if (isOtpRequired(message)) {
+      return { ok: false, otpRequired: true, };
+    }
+
     throw error;
   }
 };
 
 const publish = async () => {
-  ensureLoggedIn();
+  const npmrcPath = applyNpmToken();
 
-  const packageJson = readPackageJson();
-  const localVersion = packageJson.version;
-  const publishedVersion = getPublishedVersion();
+  try {
+    ensureLoggedIn();
 
-  let version = localVersion;
+    const packageJson = readPackageJson();
+    const localVersion = packageJson.version;
+    const publishedVersion = getPublishedVersion();
 
-  const localIsAhead = publishedVersion && isVersionGreater(localVersion, publishedVersion);
+    let version = localVersion;
 
-  if (!localIsAhead) {
-    const latestVersion = publishedVersion || localVersion;
-    const suggestedVersion = bumpPatch(latestVersion);
-    version = await askWithDefault('What version should we use?', suggestedVersion);
-  }
+    const localIsAhead = publishedVersion && isVersionGreater(localVersion, publishedVersion);
 
-  const maxAttempts = 5;
-
-  for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
-    packageJson.version = version;
-    writePackageJson(packageJson);
-
-    const result = tryPublish();
-
-    if (result.ok) {
-      console.log(`Published @foxtware/mineral@${ version }`);
-      return;
+    if (!localIsAhead) {
+      const latestVersion = publishedVersion || localVersion;
+      const suggestedVersion = bumpPatch(latestVersion);
+      version = await askWithDefault('What version should we use?', suggestedVersion);
     }
 
-    const nextVersion = bumpPatch(version);
-    console.log(
-      `Version ${ version } was previously staged on npm. Bumping to ${ nextVersion } and retrying…`,
-    );
-    version = nextVersion;
-  }
+    let otp = await resolveOtp();
+    const maxAttempts = 5;
 
-  throw new Error(`Failed to publish after ${ maxAttempts } version attempts.`);
+    for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
+      packageJson.version = version;
+      writePackageJson(packageJson);
+
+      const result = tryPublish({ otp, });
+
+      if (result.ok) {
+        console.log(`Published @foxtware/mineral@${ version }`);
+        return;
+      }
+
+      if (result.otpRequired) {
+        otp = await resolveOtp({ forcePrompt: true, });
+        if (!otp) {
+          throw new Error(
+            'npm publish requires a one-time password. Use an automation NPM_TOKEN in mineral/.env, or pass --otp=XXXXXX / NPM_OTP=XXXXXX.',
+          );
+        }
+        attempt -= 1;
+        continue;
+      }
+
+      const nextVersion = bumpPatch(version);
+      console.log(
+        `Version ${ version } was previously staged on npm. Bumping to ${ nextVersion } and retrying…`,
+      );
+      version = nextVersion;
+    }
+
+    throw new Error(`Failed to publish after ${ maxAttempts } version attempts.`);
+  } finally {
+    if (npmrcPath) {
+      try {
+        fs.unlinkSync(npmrcPath);
+      } catch {
+        // ignore cleanup failures
+      }
+    }
+  }
 };
 
 publish().catch((error) => {
