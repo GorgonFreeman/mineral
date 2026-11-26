@@ -65,6 +65,34 @@ const sameValue = (left, right) => {
   return JSON.stringify(left) === JSON.stringify(right);
 };
 
+const valueAt = (node, path) => {
+  let current = node;
+
+  for (const key of path) {
+    if (!isPlainObject(current) || !(key in current)) {
+      return undefined;
+    }
+
+    current = current[key];
+  }
+
+  return current;
+};
+
+const ciphertextFor = (value, previousValue, passphrase) => {
+  if (typeof previousValue === 'string' && previousValue.startsWith(`${ PREFIX }:`)) {
+    try {
+      if (sameValue(decryptValue(previousValue, passphrase), value)) {
+        return previousValue;
+      }
+    } catch (error) {
+      // Replace a ciphertext this key cannot read.
+    }
+  }
+
+  return encryptValue(value, passphrase);
+};
+
 const encryptNode = (node, previous, passphrase) => {
   if (!isPlainObject(node)) {
     return node;
@@ -74,20 +102,7 @@ const encryptNode = (node, previous, passphrase) => {
 
   for (const [key, value] of Object.entries(node)) {
     if (isSecretKey(key)) {
-      const previousValue = previous?.[key];
-
-      if (typeof previousValue === 'string' && previousValue.startsWith(`${ PREFIX }:`)) {
-        try {
-          if (sameValue(decryptValue(previousValue, passphrase), value)) {
-            encrypted[key] = previousValue;
-            continue;
-          }
-        } catch (error) {
-          // Replace a ciphertext this key cannot read.
-        }
-      }
-
-      encrypted[key] = encryptValue(value, passphrase);
+      encrypted[key] = ciphertextFor(value, previous?.[key], passphrase);
       continue;
     }
 
@@ -172,20 +187,73 @@ const writeCredsYaml = (filePath, value) => {
   return true;
 };
 
+const encryptText = (plainText, plainCreds, previousCreds, passphrase) => {
+  const stack = [];
+  const lines = plainText.split('\n');
+
+  const nextLines = lines.map((line) => {
+    const match = line.match(/^(\s*)([^:#\s][^:]*?)(:\s*)(.*)$/);
+
+    if (!match) {
+      return line;
+    }
+
+    const [, indent, key, separator, rest] = match;
+    const indentLength = indent.length;
+
+    while (stack.length && stack[stack.length - 1].indent >= indentLength) {
+      stack.pop();
+    }
+
+    if (!isSecretKey(key)) {
+      stack.push({
+        indent: indentLength,
+        key,
+      });
+      return line;
+    }
+
+    const path = stack.map((entry) => entry.key).concat(key);
+    const commentIndex = rest.indexOf(' #');
+    const comment = commentIndex === -1 ? '' : rest.slice(commentIndex);
+    const ciphertext = ciphertextFor(
+      valueAt(plainCreds, path),
+      valueAt(previousCreds, path),
+      passphrase,
+    );
+
+    return `${ indent }${ key }${ separator }${ ciphertext }${ comment }`;
+  });
+
+  return nextLines.join('\n');
+};
+
+const writeTextIfChanged = (filePath, nextText) => {
+  const currentText = fs.existsSync(filePath) ? fs.readFileSync(filePath, 'utf8') : null;
+
+  if (currentText === nextText) {
+    return false;
+  }
+
+  fs.writeFileSync(filePath, nextText);
+  return true;
+};
+
 const encryptPlainFile = () => {
   const passphrase = process.env.ENCRYPTED_CREDS_KEY;
   const dir = getWorkspace();
   const plainPath = credsPath(dir, PLAIN_FILE);
   const encryptedPath = credsPath(dir, ENCRYPTED_FILE);
+  const plainText = fs.existsSync(plainPath) ? fs.readFileSync(plainPath, 'utf8') : null;
   const plainCreds = readCredsYaml(plainPath);
 
-  if (!passphrase || plainCreds == null) {
+  if (!passphrase || plainText == null || plainCreds == null) {
     return;
   }
 
   const previous = readCredsYaml(encryptedPath);
-  const encrypted = encryptNode(plainCreds, previous, passphrase);
-  const wrote = writeCredsYaml(encryptedPath, encrypted);
+  const encryptedText = encryptText(plainText, plainCreds, previous, passphrase);
+  const wrote = writeTextIfChanged(encryptedPath, encryptedText);
 
   if (wrote) {
     console.log('sharedCreds', 'encrypted', encryptedPath);
