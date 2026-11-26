@@ -158,14 +158,14 @@ const mergeCreds = (sharedCreds, personalCreds) => {
 
 const parseCreds = async (dir = getWorkspace()) => {
   const normalisedDir = dir.replace(/\/$/, '');
-  const sharedCreds = await readCredsFile(`${ normalisedDir }/.creds.shared.yml`);
+  const encryptCreds = await readCredsFile(`${ normalisedDir }/.creds.encrypt.yml`);
   const personalCreds = await readCredsFile(`${ normalisedDir }/.creds.yml`);
 
-  if (sharedCreds == null && personalCreds == null) {
-    throw new Error(`Missing .creds.yml and .creds.shared.yml in workspace: ${ normalisedDir }`);
+  if (encryptCreds == null && personalCreds == null) {
+    throw new Error(`Missing .creds.yml and .creds.encrypt.yml in workspace: ${ normalisedDir }`);
   }
 
-  return mergeCreds(sharedCreds || {}, personalCreds || {});
+  return mergeCreds(encryptCreds || {}, personalCreds || {});
 };
 
 const credsFromPayload = async (credsPayload) => {

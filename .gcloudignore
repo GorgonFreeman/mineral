@@ -12,4 +12,4 @@
 
 node_modules
 .creds.yml
-.creds.shared.yml
+.creds.encrypt.yml

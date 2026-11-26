@@ -10,6 +10,7 @@ const {
   listenOrOfferKillPort,
 } = require('./server.utils');
 const { getWorkspace, setWorkspace, loadWorkspaceEnv, toAbsolutePath } = require('./api/workspace');
+const { syncSharedCreds } = require('./api/sharedCreds');
 const { HOSTED } = require('./api/constants');
 const { Timer } = require('./api/utils');
 const { getApiDirs, readCliFlag } = require('./cli');
@@ -223,6 +224,7 @@ const startServer = (options = {}) => {
 
   setWorkspace(config.workspace);
   loadWorkspaceEnv();
+  syncSharedCreds();
 
   handlers = loadHandlers(config);
   server = createServer(handlers);
