@@ -1,6 +1,5 @@
 const crypto = require('crypto');
 const fs = require('fs');
-const yaml = require('yaml');
 
 const { HOSTED } = require('./constants');
 const { askQuestion } = require('./utils');
@@ -14,23 +13,15 @@ let watchStarted = false;
 let suppressWatch = false;
 let watchTimer = null;
 
-const isPlainObject = (value) => {
-  return value !== null && typeof value === 'object' && !Array.isArray(value);
-};
-
-const isSecretKey = (key) => {
-  return /^[A-Z]/.test(key);
-};
-
 const keyFromPassphrase = (passphrase) => {
   return crypto.createHash('sha256').update(String(passphrase)).digest();
 };
 
-const encryptValue = (value, passphrase) => {
+const encryptText = (text, passphrase) => {
   const iv = crypto.randomBytes(12);
   const cipher = crypto.createCipheriv('aes-256-gcm', keyFromPassphrase(passphrase), iv);
   const ciphertext = Buffer.concat([
-    cipher.update(Buffer.from(JSON.stringify(value), 'utf8')),
+    cipher.update(Buffer.from(text, 'utf8')),
     cipher.final(),
   ]);
   const tag = cipher.getAuthTag();
@@ -43,11 +34,11 @@ const encryptValue = (value, passphrase) => {
   ].join(':');
 };
 
-const decryptValue = (payload, passphrase) => {
-  const parts = String(payload).split(':');
+const decryptText = (payload, passphrase) => {
+  const parts = String(payload).trim().split(':');
 
   if (parts[0] !== PREFIX || parts.length !== 4) {
-    throw new Error('Malformed encrypted creds value');
+    throw new Error('Malformed encrypted creds file');
   }
 
   const iv = Buffer.from(parts[1], 'base64url');
@@ -55,183 +46,37 @@ const decryptValue = (payload, passphrase) => {
   const ciphertext = Buffer.from(parts[3], 'base64url');
   const decipher = crypto.createDecipheriv('aes-256-gcm', keyFromPassphrase(passphrase), iv);
   decipher.setAuthTag(tag);
-  const plaintext = Buffer.concat([
+
+  return Buffer.concat([
     decipher.update(ciphertext),
     decipher.final(),
-  ]);
-
-  return JSON.parse(plaintext.toString('utf8'));
+  ]).toString('utf8');
 };
 
-const sameValue = (left, right) => {
-  return JSON.stringify(left) === JSON.stringify(right);
-};
-
-const valueAt = (node, path) => {
-  let current = node;
-
-  for (const key of path) {
-    if (!isPlainObject(current) || !(key in current)) {
-      return undefined;
-    }
-
-    current = current[key];
-  }
-
-  return current;
-};
-
-const ciphertextFor = (value, previousValue, passphrase) => {
-  if (typeof previousValue === 'string' && previousValue.startsWith(`${ PREFIX }:`)) {
+const encryptedTextFor = (plainText, previousEncryptedText, passphrase) => {
+  if (previousEncryptedText) {
     try {
-      if (sameValue(decryptValue(previousValue, passphrase), value)) {
-        return previousValue;
+      if (decryptText(previousEncryptedText, passphrase) === plainText) {
+        return previousEncryptedText;
       }
     } catch (error) {
       // Replace a ciphertext this key cannot read.
     }
   }
 
-  return encryptValue(value, passphrase);
-};
-
-const encryptNode = (node, previous, passphrase) => {
-  if (!isPlainObject(node)) {
-    return node;
-  }
-
-  const encrypted = {};
-
-  for (const [key, value] of Object.entries(node)) {
-    if (isSecretKey(key)) {
-      encrypted[key] = ciphertextFor(value, previous?.[key], passphrase);
-      continue;
-    }
-
-    if (isPlainObject(value)) {
-      encrypted[key] = encryptNode(value, isPlainObject(previous) ? previous[key] : undefined, passphrase);
-      continue;
-    }
-
-    encrypted[key] = value;
-  }
-
-  return encrypted;
-};
-
-const decryptNode = (node, passphrase) => {
-  if (!isPlainObject(node)) {
-    return node;
-  }
-
-  const decrypted = {};
-
-  for (const [key, value] of Object.entries(node)) {
-    if (isSecretKey(key)) {
-      if (typeof value !== 'string' || !value.startsWith(`${ PREFIX }:`)) {
-        throw new Error(`Expected encrypted value for ${ key }`);
-      }
-
-      decrypted[key] = decryptValue(value, passphrase);
-      continue;
-    }
-
-    if (isPlainObject(value)) {
-      decrypted[key] = decryptNode(value, passphrase);
-      continue;
-    }
-
-    decrypted[key] = value;
-  }
-
-  return decrypted;
+  return encryptText(plainText, passphrase);
 };
 
 const credsPath = (dir, fileName) => {
   return `${ dir.replace(/\/$/, '') }/${ fileName }`;
 };
 
-const readCredsYaml = (filePath) => {
-  if (!fs.existsSync(filePath)) {
-    return null;
-  }
-
-  const credsText = fs.readFileSync(filePath, 'utf8');
-
-  if (!credsText.trim()) {
-    return {};
-  }
-
-  const parsed = yaml.parse(credsText);
-
-  if (parsed == null) {
-    return {};
-  }
-
-  if (!isPlainObject(parsed)) {
-    throw new Error(`Creds file must be a YAML object: ${ filePath }`);
-  }
-
-  return parsed;
-};
-
-const writeCredsYaml = (filePath, value) => {
-  const nextText = yaml.stringify(value, {
-    lineWidth: 0,
-  });
-  const currentText = fs.existsSync(filePath) ? fs.readFileSync(filePath, 'utf8') : null;
-
-  if (currentText === nextText) {
-    return false;
-  }
-
-  fs.writeFileSync(filePath, nextText);
-  return true;
-};
-
-const encryptText = (plainText, plainCreds, previousCreds, passphrase) => {
-  const stack = [];
-  const lines = plainText.split('\n');
-
-  const nextLines = lines.map((line) => {
-    const match = line.match(/^(\s*)([^:#\s][^:]*?)(:\s*)(.*)$/);
-
-    if (!match) {
-      return line;
-    }
-
-    const [, indent, key, separator, rest] = match;
-    const indentLength = indent.length;
-
-    while (stack.length && stack[stack.length - 1].indent >= indentLength) {
-      stack.pop();
-    }
-
-    if (!isSecretKey(key)) {
-      stack.push({
-        indent: indentLength,
-        key,
-      });
-      return line;
-    }
-
-    const path = stack.map((entry) => entry.key).concat(key);
-    const commentIndex = rest.indexOf(' #');
-    const comment = commentIndex === -1 ? '' : rest.slice(commentIndex);
-    const ciphertext = ciphertextFor(
-      valueAt(plainCreds, path),
-      valueAt(previousCreds, path),
-      passphrase,
-    );
-
-    return `${ indent }${ key }${ separator }${ ciphertext }${ comment }`;
-  });
-
-  return nextLines.join('\n');
+const readTextIfExists = (filePath) => {
+  return fs.existsSync(filePath) ? fs.readFileSync(filePath, 'utf8') : null;
 };
 
 const writeTextIfChanged = (filePath, nextText) => {
-  const currentText = fs.existsSync(filePath) ? fs.readFileSync(filePath, 'utf8') : null;
+  const currentText = readTextIfExists(filePath);
 
   if (currentText === nextText) {
     return false;
@@ -246,15 +91,14 @@ const encryptPlainFile = () => {
   const dir = getWorkspace();
   const plainPath = credsPath(dir, PLAIN_FILE);
   const encryptedPath = credsPath(dir, ENCRYPTED_FILE);
-  const plainText = fs.existsSync(plainPath) ? fs.readFileSync(plainPath, 'utf8') : null;
-  const plainCreds = readCredsYaml(plainPath);
+  const plainText = readTextIfExists(plainPath);
 
-  if (!passphrase || plainText == null || plainCreds == null) {
+  if (!passphrase || plainText == null) {
     return;
   }
 
-  const previous = readCredsYaml(encryptedPath);
-  const encryptedText = encryptText(plainText, plainCreds, previous, passphrase);
+  const previousText = readTextIfExists(encryptedPath);
+  const encryptedText = `${ encryptedTextFor(plainText, previousText ? previousText.trim() : null, passphrase) }\n`;
   const wrote = writeTextIfChanged(encryptedPath, encryptedText);
 
   if (wrote) {
@@ -267,26 +111,26 @@ const decryptEncryptedFile = async () => {
   const dir = getWorkspace();
   const plainPath = credsPath(dir, PLAIN_FILE);
   const encryptedPath = credsPath(dir, ENCRYPTED_FILE);
-  const encryptedCreds = readCredsYaml(encryptedPath);
+  const encryptedText = readTextIfExists(encryptedPath);
 
-  if (!passphrase || encryptedCreds == null) {
+  if (!passphrase || encryptedText == null) {
     return;
   }
 
-  const decrypted = decryptNode(encryptedCreds, passphrase);
-  const current = readCredsYaml(plainPath);
+  const decrypted = decryptText(encryptedText, passphrase);
+  const current = readTextIfExists(plainPath);
 
-  if (current && sameValue(current, decrypted)) {
+  if (current === decrypted) {
     return;
   }
 
-  if (current && !HOSTED) {
+  if (current != null && !HOSTED) {
     await askQuestion('Decrypted creds differ from your local .creds.encrypt.yml - press Enter when you\'re ready to overwrite.');
   }
 
   suppressWatch = true;
   try {
-    writeCredsYaml(plainPath, decrypted);
+    writeTextIfChanged(plainPath, decrypted);
     console.log('sharedCreds', 'decrypted', plainPath);
   } finally {
     setTimeout(() => {
@@ -363,8 +207,6 @@ const syncSharedCreds = async () => {
 
 module.exports = {
   syncSharedCreds,
-  decryptNode,
-  encryptNode,
   encryptPlainFile,
 };
 
