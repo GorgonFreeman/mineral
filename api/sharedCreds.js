@@ -294,14 +294,22 @@ const watchPlainFile = () => {
     return;
   }
 
-  const plainPath = credsPath(getWorkspace(), PLAIN_FILE);
+  const dir = getWorkspace().replace(/\/$/, '');
+  const plainPath = credsPath(dir, PLAIN_FILE);
 
   if (!fs.existsSync(plainPath)) {
     return;
   }
 
   watchStarted = true;
-  fs.watch(plainPath, () => {
+  console.log('sharedCreds', 'watching', plainPath);
+  fs.watch(dir, (eventType, filename) => {
+    const changedName = filename ? filename.split('/').pop() : '';
+
+    if (changedName && changedName !== PLAIN_FILE) {
+      return;
+    }
+
     if (suppressWatch) {
       return;
     }
@@ -313,7 +321,7 @@ const watchPlainFile = () => {
       } catch (error) {
         console.error('sharedCreds encrypt failed', error);
       }
-    }, 100);
+    }, 200);
   });
 };
 
@@ -335,7 +343,11 @@ const syncSharedCreds = () => {
   }
 
   if (hasEncrypted) {
-    decryptEncryptedFile();
+    try {
+      decryptEncryptedFile();
+    } catch (error) {
+      console.error('sharedCreds decrypt failed', error.message);
+    }
   } else {
     encryptPlainFile();
   }
@@ -347,4 +359,12 @@ module.exports = {
   syncSharedCreds,
   decryptNode,
   encryptNode,
+  encryptPlainFile,
 };
+
+if (require.main === module) {
+  const { setWorkspace, loadWorkspaceEnv } = require('./workspace');
+  setWorkspace(process.argv[2] || process.cwd());
+  loadWorkspaceEnv();
+  syncSharedCreds();
+}
