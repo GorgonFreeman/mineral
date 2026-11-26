@@ -1663,6 +1663,18 @@ const toSnakeCase = (string) => {
   return string.toLowerCase().replace(/ /g, '_').replace(/[^a-z0-9_]/g, '');
 };
 
+const ok = (data, options = {}) => ({
+  ok: true,
+  data,
+  ...options,
+});
+
+const fail = (error, options = {}) => ({
+  ok: false,
+  error: typeof error === 'object' && error ? error : { message: error },
+  ...options,
+});
+
 module.exports = {
   wait,
   timeMs,
@@ -1716,4 +1728,6 @@ module.exports = {
   arrayPartition,
   truncateMiddle,
   toSnakeCase,
+  ok,
+  fail,
 };
