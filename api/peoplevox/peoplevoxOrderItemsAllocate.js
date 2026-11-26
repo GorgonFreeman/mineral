@@ -2,7 +2,11 @@
 // SaveData Action 0 on an existing Sales order items row allocates that line.
 
 const { credsValidator } = require('../validators');
-const { ArgsWarden, ensureArray } = require('../utils');
+const {
+  ArgsWarden,
+  ensureArray,
+  actionSingleOrMultiple,
+} = require('../utils');
 const { peoplevoxGetSingle } = require('../peoplevox/peoplevoxGetSingle');
 const { peoplevoxOrderItemEdit } = require('../peoplevox/peoplevoxOrderItemEdit');
 
@@ -11,19 +15,11 @@ const argsWarden = new ArgsWarden([
   ['salesOrderNumber'],
 ]);
 
-const peoplevoxOrderItemsAllocate = async (
+const peoplevoxOrderItemsAllocateSingle = async (
   credsPayload,
   salesOrderNumber,
   options = {},
 ) => {
-
-  const rejectResponse = await argsWarden.responseIfRejectingArgs({
-    credsPayload,
-    salesOrderNumber,
-  });
-  if (rejectResponse) {
-    return rejectResponse;
-  }
 
   const itemsResponse = await peoplevoxGetSingle(
     credsPayload,
@@ -63,6 +59,35 @@ const peoplevoxOrderItemsAllocate = async (
     {
       ...options,
       action: 0,
+    },
+  );
+};
+
+const peoplevoxOrderItemsAllocate = async (
+  credsPayload,
+  salesOrderNumber,
+  {
+    queueRunOptions,
+    ...options
+  } = {},
+) => {
+
+  const rejectResponse = await argsWarden.responseIfRejectingArgs({
+    credsPayload,
+    salesOrderNumber,
+  });
+  if (rejectResponse) {
+    return rejectResponse;
+  }
+
+  return actionSingleOrMultiple(
+    salesOrderNumber,
+    peoplevoxOrderItemsAllocateSingle,
+    (salesOrderNumberItem) => ({
+      args: [credsPayload, salesOrderNumberItem, options],
+    }),
+    {
+      ...(queueRunOptions ? { queueRunOptions } : {}),
     },
   );
 };
