@@ -1,5 +1,6 @@
 .DS_Store
 .creds.yml
+.creds.shared.yml
 .env
 node_modules/
 .hosting.yml
