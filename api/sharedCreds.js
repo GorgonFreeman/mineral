@@ -2,6 +2,8 @@ const crypto = require('crypto');
 const fs = require('fs');
 const yaml = require('yaml');
 
+const { HOSTED } = require('./constants');
+const { askQuestion } = require('./utils');
 const { getWorkspace } = require('./workspace');
 
 const PLAIN_FILE = '.creds.encrypt.yml';
@@ -260,7 +262,7 @@ const encryptPlainFile = () => {
   }
 };
 
-const decryptEncryptedFile = () => {
+const decryptEncryptedFile = async () => {
   const passphrase = process.env.ENCRYPTED_CREDS_KEY;
   const dir = getWorkspace();
   const plainPath = credsPath(dir, PLAIN_FILE);
@@ -276,6 +278,10 @@ const decryptEncryptedFile = () => {
 
   if (current && sameValue(current, decrypted)) {
     return;
+  }
+
+  if (current && !HOSTED) {
+    await askQuestion('Decrypted creds differ from your local .creds.encrypt.yml - press Enter when you\'re ready to overwrite.');
   }
 
   suppressWatch = true;
@@ -325,7 +331,7 @@ const watchPlainFile = () => {
   });
 };
 
-const syncSharedCreds = () => {
+const syncSharedCreds = async () => {
   const passphrase = process.env.ENCRYPTED_CREDS_KEY;
 
   if (!passphrase) {
@@ -344,7 +350,7 @@ const syncSharedCreds = () => {
 
   if (hasEncrypted) {
     try {
-      decryptEncryptedFile();
+      await decryptEncryptedFile();
     } catch (error) {
       console.error('sharedCreds decrypt failed', error.message);
     }

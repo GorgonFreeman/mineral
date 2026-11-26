@@ -219,12 +219,12 @@ const logStartup = ({
   */
 };
 
-const startServer = (options = {}) => {
+const startServer = async (options = {}) => {
   const config = getConfig(options);
 
   setWorkspace(config.workspace);
   loadWorkspaceEnv();
-  syncSharedCreds();
+  await syncSharedCreds();
 
   handlers = loadHandlers(config);
   server = createServer(handlers);
