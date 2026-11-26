@@ -27,6 +27,7 @@ const peoplevoxOrderItemEditChunk = async (
   itemPayloads,
   {
     fetchClient = peoplevoxClient,
+    action,
   } = {},
 ) => {
 
@@ -39,6 +40,7 @@ const peoplevoxOrderItemEditChunk = async (
         saveRequest: {
           TemplateName: 'Sales order items',
           CsvData: csvData,
+          ...(action != null ? { Action: action } : {}),
         },
       },
     },
@@ -54,6 +56,7 @@ const peoplevoxOrderItemEdit = async (
   itemPayload,
   {
     fetchClient = peoplevoxClient,
+    action,
     queueRunOptions,
   } = {},
 ) => {
@@ -76,7 +79,7 @@ const peoplevoxOrderItemEdit = async (
     chunks,
     peoplevoxOrderItemEditChunk,
     (chunk) => ({
-      args: [credsPayload, chunk, { fetchClient }],
+      args: [credsPayload, chunk, { fetchClient, action }],
     }),
     {
       ...(queueRunOptions ? { queueRunOptions } : {}),
