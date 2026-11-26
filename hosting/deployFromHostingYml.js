@@ -222,7 +222,7 @@ const deployFromHostingYml = async (options = {}) => {
       ? functionConfig.include_creds_paths
       : undefined;
 
-    ensureWorkspaceEnvForDeploy(config.workspace, { includeCredsPaths });
+    await ensureWorkspaceEnvForDeploy(config.workspace, { includeCredsPaths });
 
     await deployFunction({
       functionName,

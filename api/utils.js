@@ -103,6 +103,71 @@ const credsByPath = (credsPath, credsObject) => {
   return creds;
 };
 
+const isPlainObject = (value) => {
+  return value !== null && typeof value === 'object' && !Array.isArray(value);
+};
+
+const readCredsFile = async (filePath) => {
+  let credsText;
+
+  try {
+    credsText = await fs.readFile(filePath, 'utf8');
+  } catch (error) {
+    if (error.code === 'ENOENT') {
+      return null;
+    }
+
+    throw error;
+  }
+
+  if (!credsText.trim()) {
+    return {};
+  }
+
+  const parsed = yaml.parse(credsText);
+
+  if (parsed == null) {
+    return {};
+  }
+
+  if (!isPlainObject(parsed)) {
+    throw new Error(`Creds file must be a YAML object: ${ filePath }`);
+  }
+
+  return parsed;
+};
+
+const mergeCreds = (sharedCreds, personalCreds) => {
+  const merged = {
+    ...sharedCreds,
+  };
+
+  for (const [key, personalValue] of Object.entries(personalCreds)) {
+    const sharedValue = merged[key];
+
+    if (isPlainObject(personalValue) && isPlainObject(sharedValue)) {
+      merged[key] = mergeCreds(sharedValue, personalValue);
+      continue;
+    }
+
+    merged[key] = personalValue;
+  }
+
+  return merged;
+};
+
+const parseCreds = async (dir = getWorkspace()) => {
+  const normalisedDir = dir.replace(/\/$/, '');
+  const sharedCreds = await readCredsFile(`${ normalisedDir }/.creds.shared.yml`);
+  const personalCreds = await readCredsFile(`${ normalisedDir }/.creds.yml`);
+
+  if (sharedCreds == null && personalCreds == null) {
+    throw new Error(`Missing .creds.yml and .creds.shared.yml in workspace: ${ normalisedDir }`);
+  }
+
+  return mergeCreds(sharedCreds || {}, personalCreds || {});
+};
+
 const credsFromPayload = async (credsPayload) => {
   const {
     credsPath,
@@ -130,8 +195,7 @@ const credsFromPayload = async (credsPayload) => {
         throw new Error(`Malformed CREDS environment variable: ${ err }`);
       }
     } else {
-      const credsText = await fs.readFile(`${ getWorkspace() }/.creds.yml`, 'utf8');
-      credsYmlAsObject = yaml.parse(credsText);
+      credsYmlAsObject = await parseCreds();
     }
 
     return credsByPath(credsPath, credsYmlAsObject);
@@ -1685,6 +1749,7 @@ module.exports = {
   capitaliseString,
   normalise,
   credsFromPayload,
+  parseCreds,
   getWithLocalCachedFile,
   resolveFromCreds,
   customFetch,

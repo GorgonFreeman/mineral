@@ -190,12 +190,12 @@ const readHostingYml = (workspace) => {
   return hostingConfig;
 };
 
-const ensureWorkspaceEnvForDeploy = (workspace, options = {}) => {
+const ensureWorkspaceEnvForDeploy = async (workspace, options = {}) => {
   const { includeCredsPaths } = options;
   const { copyCredsToEnv } = require('./copyCredsToEnv');
   const envPath = `${ workspace.replace(/\/$/, '') }/.env`;
 
-  copyCredsToEnv(workspace, { includeCredsPaths });
+  await copyCredsToEnv(workspace, { includeCredsPaths });
 
   if (!fs.existsSync(envPath)) {
     throw new Error(`Missing .env in workspace: ${ workspace }`);

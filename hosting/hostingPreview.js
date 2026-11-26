@@ -125,13 +125,13 @@ const createHostedPreviewServer = (handlers) => http.createServer(async (req, re
   }
 });
 
-const startHostingPreview = (options = {}) => {
+const startHostingPreview = async (options = {}) => {
   process.env.HOSTED = 'true';
 
   const config = getConfig(options);
 
   setWorkspace(config.workspace);
-  copyCredsToEnv(config.workspace);
+  await copyCredsToEnv(config.workspace);
   loadWorkspaceEnv();
 
   const handlers = loadHostedRoutes(config);
@@ -156,5 +156,8 @@ module.exports = {
 };
 
 if (require.main === module) {
-  startHostingPreview();
+  startHostingPreview().catch((error) => {
+    console.error(error);
+    process.exit(1);
+  });
 }

@@ -13,7 +13,10 @@ if (command === 'host') {
 
 if (command === 'hosting_preview') {
   const { startHostingPreview } = require('../hosting/hostingPreview');
-  startHostingPreview();
+  startHostingPreview().catch((error) => {
+    console.error(error);
+    process.exit(1);
+  });
   return;
 }
 

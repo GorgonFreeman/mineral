@@ -1,5 +1,6 @@
 const fs = require('fs');
-const yaml = require('yaml');
+
+const { parseCreds } = require('../api/utils');
 
 const getValueAtCredsPath = (creds, pathParts) => {
   let current = creds;
@@ -52,18 +53,11 @@ const filterCredsByPaths = (creds, includeCredsPaths) => {
   return filteredCreds;
 };
 
-const copyCredsToEnv = (workspace, options = {}) => {
+const copyCredsToEnv = async (workspace, options = {}) => {
   const { includeCredsPaths } = options;
   const normalisedWorkspace = workspace.replace(/\/$/, '');
-  const credsPath = `${ normalisedWorkspace }/.creds.yml`;
   const envPath = `${ normalisedWorkspace }/.env`;
-
-  if (!fs.existsSync(credsPath)) {
-    throw new Error(`Missing .creds.yml in workspace: ${ workspace }`);
-  }
-
-  const credsText = fs.readFileSync(credsPath, 'utf8');
-  const credsFromYml = yaml.parse(credsText);
+  const credsFromYml = await parseCreds(normalisedWorkspace);
   const credsForEnv = includeCredsPaths?.length
     ? filterCredsByPaths(credsFromYml, includeCredsPaths)
     : credsFromYml;
@@ -94,8 +88,15 @@ const copyCredsToEnv = (workspace, options = {}) => {
 
 if (require.main === module) {
   const workspace = process.argv[2] || process.cwd();
-  copyCredsToEnv(workspace);
-  console.log('Copied CREDS from .creds.yml to .env');
+
+  copyCredsToEnv(workspace)
+    .then(() => {
+      console.log('Copied CREDS from .creds.yml to .env');
+    })
+    .catch((error) => {
+      console.error(error);
+      process.exit(1);
+    });
 }
 
 module.exports = {
