@@ -2,17 +2,13 @@
 // https://shopify.dev/docs/api/admin-graphql/latest/queries/menus
 
 const { credsValidator } = require('../validators');
-const { ArgsWarden, objHasAny } = require('../utils');
+const { ArgsWarden } = require('../utils');
 const { shopifyGetSingle } = require('./shopifyGetSingle');
 const { shopifyMenusGet } = require('./shopifyMenusGet');
-const { defaultMenuAttrs } = require('./shopifyMenu.utils');
-
-const menuIdentifierValidator = (menuIdentifier) => {
-  return objHasAny(menuIdentifier, [
-    'menuId',
-    'handle',
-  ]);
-};
+const {
+  defaultMenuAttrs,
+  menuIdentifierValidator,
+} = require('./shopifyMenu.utils');
 
 const argsWarden = new ArgsWarden([
   ['credsPayload', credsValidator],
@@ -93,5 +89,12 @@ curl -X POST "http://localhost:8000/shopifyMenuGet" \
   -d '{
     "credsPayload": { "credsPath": "shopify.au" },
     "menuIdentifier": { "handle": "main-menu" }
+  }'
+
+curl -X POST "http://localhost:8000/shopifyMenuGet" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "credsPayload": { "credsPath": "shopify.au" },
+    "menuIdentifier": { "menuId": "106095280200" }
   }'
 */

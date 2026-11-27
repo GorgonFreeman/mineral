@@ -1,22 +1,26 @@
 // https://shopify.dev/docs/api/admin-graphql/latest/mutations/menuUpdate
 
 const { credsValidator } = require('../validators');
-const { ArgsWarden, valueProvided } = require('../utils');
+const { ArgsWarden, valueProvided, gidToId } = require('../utils');
 const { shopifyMutationDo } = require('./shopifyMutationDo');
-const { defaultReturnMenuAttrs } = require('./shopifyMenu.utils');
+const {
+  defaultReturnMenuAttrs,
+  menuIdentifierValidator,
+} = require('./shopifyMenu.utils');
+const { shopifyMenuGet } = require('./shopifyMenuGet');
 
 const menuItemsValidator = (items) => Array.isArray(items);
 
 const argsWarden = new ArgsWarden([
   ['credsPayload', credsValidator],
-  ['menuId', valueProvided],
+  ['menuIdentifier', menuIdentifierValidator],
   ['title', valueProvided],
   ['items', menuItemsValidator],
 ]);
 
 const shopifyMenuUpdate = async (
   credsPayload,
-  menuId,
+  menuIdentifier,
   title,
   items,
   {
@@ -28,12 +32,63 @@ const shopifyMenuUpdate = async (
 
   const rejectResponse = await argsWarden.responseIfRejectingArgs({
     credsPayload,
-    menuId,
+    menuIdentifier,
     title,
     items,
   });
   if (rejectResponse) {
     return rejectResponse;
+  }
+
+  let {
+    menuId,
+    handle: identifierHandle,
+  } = menuIdentifier;
+
+  if (!menuId) {
+    const menuResponse = await shopifyMenuGet(
+      credsPayload,
+      { handle: identifierHandle },
+      {
+        apiVersion,
+        attrs: 'id',
+      },
+    );
+
+    if (!menuResponse?.ok) {
+      return menuResponse;
+    }
+
+    if (!menuResponse.data?.id) {
+      return {
+        ok: false,
+        errors: [ `No menu found with handle "${ identifierHandle }".` ],
+      };
+    }
+
+    menuId = gidToId(menuResponse.data.id);
+  }
+
+  if (handle !== undefined) {
+    const menuResponse = await shopifyMenuGet(
+      credsPayload,
+      { menuId },
+      {
+        apiVersion,
+        attrs: 'isDefault',
+      },
+    );
+
+    if (!menuResponse?.ok) {
+      return menuResponse;
+    }
+
+    if (menuResponse.data?.isDefault) {
+      return {
+        ok: false,
+        errors: [ 'Cannot change handle on a default menu.' ],
+      };
+    }
   }
 
   const mutationVariables = {
@@ -49,14 +104,13 @@ const shopifyMenuUpdate = async (
       type: '[MenuItemUpdateInput!]!',
       value: items,
     },
+    ...handle !== undefined && {
+      handle: {
+        type: 'String',
+        value: handle,
+      },
+    },
   };
-
-  if (handle !== undefined) {
-    mutationVariables.handle = {
-      type: 'String',
-      value: handle,
-    };
-  }
 
   return shopifyMutationDo(
     credsPayload,
@@ -83,8 +137,17 @@ curl -X POST "http://localhost:8000/shopifyMenuUpdate" \
   -H "Content-Type: application/json" \
   -d '{
     "credsPayload": { "credsPath": "shopify.au" },
-    "menuId": "106095280200",
+    "menuIdentifier": { "menuId": "106095280200" },
     "title": "Main menu",
+    "items": []
+  }'
+
+curl -X POST "http://localhost:8000/shopifyMenuUpdate" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "credsPayload": { "credsPath": "shopify.au" },
+    "menuIdentifier": { "handle": "megamenu-new-arrivals" },
+    "title": "Megamenu - New Arrivals",
     "items": []
   }'
 */

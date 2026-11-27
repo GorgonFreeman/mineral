@@ -1,6 +1,15 @@
 // https://shopify.dev/docs/api/admin-graphql/latest/objects/menu
 // https://shopify.dev/docs/api/admin-graphql/latest/input-objects/menuitemcreateinput
 
+const { objHasAny } = require('../utils');
+
+const menuIdentifierValidator = (menuIdentifier) => {
+  return objHasAny(menuIdentifier, [
+    'menuId',
+    'handle',
+  ]);
+};
+
 const defaultMenuAttrs = `
   id
   handle
@@ -92,6 +101,7 @@ const menuItemsToMutationInputs = (
 };
 
 module.exports = {
+  menuIdentifierValidator,
   defaultMenuAttrs,
   defaultReturnMenuAttrs,
   menuItemsToMutationInputs,
