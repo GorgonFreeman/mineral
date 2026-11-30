@@ -29,6 +29,10 @@ linear:
 github:
   ACCESS_TOKEN: ghp_______________________
 
+gitlab:
+  BASE_URL: https://gitlab.com/api/v4
+  ACCESS_TOKEN: glpat_____________________
+
 slack:
   BOT_TOKEN: xoxb_________________________
   USER_TOKEN: xoxp_________________________
