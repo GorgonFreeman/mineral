@@ -35,7 +35,14 @@ const peoplevoxOrderItemsAllocateSingle = async (
   }
 
   const itemPayloads = ensureArray(itemsResponse.data)
-    .filter(item => item?.ItemCode)
+    .filter((item = {}) => {
+      const {
+        ItemCode,
+        QuantityOrdered = 0,
+        QuantityAllocated = 0,
+      } = item;
+      return ItemCode && Number(QuantityOrdered) > Number(QuantityAllocated);
+    })
     .map(item => ({
       SalesOrderNumber: item.SalesOrderNumber,
       ItemCode: item.ItemCode,
@@ -44,6 +51,13 @@ const peoplevoxOrderItemsAllocateSingle = async (
     }));
 
   if (!itemPayloads.length) {
+    if (ensureArray(itemsResponse.data).some(item => item?.ItemCode)) {
+      return {
+        ok: true,
+        data: { skipped: 'all lines fully allocated' },
+      };
+    }
+
     return {
       ok: false,
       error: {
