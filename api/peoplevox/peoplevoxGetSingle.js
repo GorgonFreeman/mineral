@@ -1,6 +1,7 @@
-const { peoplevoxClient } = require('../peoplevox/peoplevox.utils');
 const { credsValidator } = require('../validators');
 const { ArgsWarden } = require('../utils');
+const { peoplevoxGet } = require('../peoplevox/peoplevoxGet');
+const { peoplevoxClient } = require('../peoplevox/peoplevox.utils');
 
 const searchParametersValidator = ({ searchClause, id, idName }) => {
   return searchClause || (id && idName);
@@ -33,21 +34,14 @@ const peoplevoxGetSingle = async (
   const { searchClause, id, idName } = searchParameters;
   const resolvedSearchClause = searchClause || `${ idName }.Equals("${ id }")`;
 
-  const response = await fetchClient.fetch({
-    requestPayload: {
-      method: 'post',
-      body: {
-        getRequest: {
-          TemplateName: templateName,
-          SearchClause: resolvedSearchClause,
-        },
-      },
+  const response = await peoplevoxGet(
+    credsPayload,
+    templateName,
+    {
+      searchClause: resolvedSearchClause,
+      fetchClient,
     },
-    context: {
-      credsPayload,
-      action: 'GetData',
-    },
-  });
+  );
 
   if (!response.ok) {
     return response;
