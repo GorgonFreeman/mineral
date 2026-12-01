@@ -81,4 +81,27 @@ curl -X POST "http://localhost:8000/peoplevoxReportGet" \
       "columns": ["Salesorder number", "Despatch number", "Tracking number"]
     }
   }'
+
+  Item movement history (sku + PrimarySite):
+  curl -s -X POST "http://localhost:8000/peoplevoxReportGet" \
+    -H "Content-Type: application/json" \
+    -d '{
+      "credsPayload": { "credsPath": "peoplevox" },
+      "reportName": "Item movement history",
+      "options": {
+        "searchClause": "([Item code].Equals(\"F1ZZ-BUZZ-1\") AND [Site reference].Equals(\"PrimarySite\") AND [Comments] != '\''Despatched'\'' AND [Comments] != '\''Picking'\'' AND ![Comments].Contains(\"pack bench\"))",
+        "orderBy": "[Date timestamp] desc",
+        "perPage": 20,
+        "columns": [
+          "Item code",
+          "Date timestamp",
+          "From",
+          "To",
+          "Quantity",
+          "Comments",
+          "Site reference",
+          "Sales order number"
+        ]
+      }
+    }'
 */
