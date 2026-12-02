@@ -8,7 +8,7 @@ const argsWarden = new ArgsWarden([
   ['credsPayload', credsValidator],
 ]);
 
-const tolstoyStoresList = async (
+const tolstoyStoresGet = async (
   credsPayload,
   {
     fetchClient = tolstoyClient,
@@ -39,12 +39,12 @@ const funcApiConfig = {
 };
 
 module.exports = {
-  tolstoyStoresList,
+  tolstoyStoresGet,
   funcApiConfig,
 };
 
 /*
-curl -X POST "http://localhost:8000/tolstoyStoresList" \
+curl -X POST "http://localhost:8000/tolstoyStoresGet" \
   -H "Content-Type: application/json" \
   -d '{
     "credsPayload": { "credsPath": "tolstoy" }
