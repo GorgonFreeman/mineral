@@ -1,0 +1,11 @@
+const API_BASE_URL = 'https://api.gotolstoy.com';
+const DEFAULT_PRODUCT_SEARCH_LIMIT = 30;
+const MAX_PRODUCT_SEARCH_LIMIT = 500;
+const MAX_VOD_PAGE_SIZE = 50;
+
+module.exports = {
+  API_BASE_URL,
+  DEFAULT_PRODUCT_SEARCH_LIMIT,
+  MAX_PRODUCT_SEARCH_LIMIT,
+  MAX_VOD_PAGE_SIZE,
+};

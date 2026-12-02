@@ -194,3 +194,12 @@ cloudflare:
   ACCESS_KEY_ID: _________________________ # Not in use yet
   SECRET_ACCESS_KEY: _____________________ # Not in use yet
   S3_API_ENDPOINT: _______________________ # Not in use yet
+
+klaviyo:
+  API_KEY: pk_____________________________
+  # API_VERSION: 2025-10-15  # optional; defaults in klaviyo.constants.js
+
+tolstoy:
+  ACCESS_TOKEN: __________________________
+  APP_KEY: _______________________________
+  # DEFAULT_APP_URL: white-fox-boutique-aus.myshopify.com
