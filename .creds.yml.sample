@@ -207,3 +207,8 @@ tolstoy:
   ACCESS_TOKEN: __________________________
   APP_KEY: _______________________________
   # DEFAULT_APP_URL: white-fox-boutique-aus.myshopify.com
+
+meta:
+  ACCESS_TOKEN: __________________________
+  INSTAGRAM_BUSINESS_ACCOUNT_ID: __________
+  # API_VERSION: v21.0  # optional; defaults in meta.constants.js
