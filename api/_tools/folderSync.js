@@ -4,6 +4,11 @@
  * and compares local files with destination ones before trashing.
  * It is designed to be idempotent and interruptible.
  * It is intended to be generic but will start as locked on Google Drive.
+ *
+ * Options:
+ * - deleteLocalFiles (default true): when false, local files are kept and
+ *   confirmed uploads are recorded in .folderSyncLog so they are skipped
+ *   on subsequent runs.
  */
 
 const crypto = require('crypto');
@@ -79,6 +84,8 @@ const fileMd5 = (filePath) => {
   });
 };
 
+const FOLDER_SYNC_LOG_NAME = '.folderSyncLog';
+
 const trashLocalFile = async (filePath) => {
   await execFileAsync('osascript', [
     '-e', 'on run argv',
@@ -88,6 +95,41 @@ const trashLocalFile = async (filePath) => {
     filePath,
   ]);
   console.log('trashed local file', filePath);
+};
+
+const folderSyncLogPath = (folderPath) => `${ folderPath }/${ FOLDER_SYNC_LOG_NAME }`;
+
+const readFolderSyncLog = async (folderPath) => {
+  try {
+    const content = await fsPromises.readFile(folderSyncLogPath(folderPath), 'utf8');
+    return new Set(
+      content
+        .split('\n')
+        .map((line) => line.trim())
+        .filter(Boolean),
+    );
+  } catch (error) {
+    if (error.code === 'ENOENT') {
+      return new Set();
+    }
+    throw error;
+  }
+};
+
+const createFolderSyncLogAppender = (folderPath) => {
+  let appendLock = Promise.resolve();
+
+  return (fileName) => {
+    const doAppend = async () => {
+      await fsPromises.appendFile(
+        folderSyncLogPath(folderPath),
+        `${ fileName }\n`,
+      );
+      console.log('logged confirmed upload', fileName);
+    };
+    appendLock = appendLock.then(doAppend, doAppend);
+    return appendLock;
+  };
 };
 
 const compareChecksums = async (filePath, remoteMd5) => {
@@ -108,6 +150,7 @@ const compareChecksums = async (filePath, remoteMd5) => {
 const folderSync = async (
   folderPath,
   destinationPayload,
+  options = {},
 ) => {
 
   const rejectResponse = await argsWarden.responseIfRejectingArgs({
@@ -117,6 +160,10 @@ const folderSync = async (
   if (rejectResponse) {
     return rejectResponse;
   }
+
+  const {
+    deleteLocalFiles = true,
+  } = options;
 
   const {
     googledriveCredsPayload,
@@ -138,10 +185,10 @@ const folderSync = async (
    * 1. For each file in the local folder,
    * Check if a file with the same name exists in the destination.
    * 3. If it does, compare the checksums.
-   *   a. If the checksums are the same, trash local, by moving it to the the Bin (MacOS) - this leaves it restorable.
+   *   a. If the checksums are the same, settle local (trash, or log if deleteLocalFiles is false).
    *   b. If the checksums are different, delete destination file.
    * 4. If the file does not exist in the destination, or the checksums were different, upload it.
-   * 5. Once the file is uploaded, compare the checksums. If they match, trash the local file.
+   * 5. Once the file is uploaded, compare the checksums. If they match, settle the local file.
    */
 
   const googledriveFilesGetResponse = await googledriveFilesGet(
@@ -176,11 +223,39 @@ const folderSync = async (
   logDeep({ googledriveFilesByName });
 
   const dirents = await fsPromises.readdir(folderPath, { withFileTypes: true });
-  const files = dirents.filter((dirent) => dirent.isFile());
+  const files = dirents.filter((dirent) => (
+    dirent.isFile()
+    && dirent.name !== FOLDER_SYNC_LOG_NAME
+  ));
+
+  const confirmedFileNames = deleteLocalFiles
+    ? new Set()
+    : await readFolderSyncLog(folderPath);
+  const appendFolderSyncLog = deleteLocalFiles
+    ? null
+    : createFolderSyncLogAppender(folderPath);
+
+  const settleLocalFile = async (filePath, fileName) => {
+    if (deleteLocalFiles) {
+      await trashLocalFile(filePath);
+      return {
+        trashed: true,
+        logged: false,
+      };
+    }
+
+    await appendFolderSyncLog(fileName);
+    confirmedFileNames.add(fileName);
+    return {
+      trashed: false,
+      logged: true,
+    };
+  };
 
   const uploadPile = [];
   const skipped = [];
-  const trashedExisting = [];
+  const alreadyConfirmed = [];
+  const settledExisting = [];
 
   const uploadProcessor = new Processor(
     uploadPile,
@@ -209,7 +284,7 @@ const folderSync = async (
       const uploadedMd5 = uploadedGoogledriveFile.md5Checksum || null;
       if (!uploadedMd5) {
         console.log(
-          'no md5Checksum after upload, skipping trash',
+          'no md5Checksum after upload, skipping settle',
           fileName,
           uploadedGoogledriveFile.id,
         );
@@ -247,11 +322,11 @@ const folderSync = async (
         };
       }
 
-      await trashLocalFile(filePath);
+      const settleResult = await settleLocalFile(filePath, fileName);
       return {
         ok: true,
         fileName,
-        trashed: true,
+        ...settleResult,
         uploadedFileId: uploadedGoogledriveFile.id,
       };
     },
@@ -265,6 +340,11 @@ const folderSync = async (
 
   for (const file of files) {
     logDeep({ file });
+
+    if (!deleteLocalFiles && confirmedFileNames.has(file.name)) {
+      alreadyConfirmed.push(file.name);
+      continue;
+    }
 
     const filePath = `${ folderPath }/${ file.name }`;
     const googledriveFile = googledriveFilesByName[file.name] || null;
@@ -285,8 +365,8 @@ const folderSync = async (
       const { checksumsMatch } = await compareChecksums(filePath, googledriveMd5);
 
       if (checksumsMatch) {
-        await trashLocalFile(filePath);
-        trashedExisting.push(file.name);
+        await settleLocalFile(filePath, file.name);
+        settledExisting.push(file.name);
         continue;
       }
 
@@ -316,12 +396,21 @@ const folderSync = async (
   const uploadResults = await uploadRunPromise;
 
   const uploadFailures = uploadResults.filter((result) => result && !result.ok);
-  const trashedUploads = uploadResults.filter((result) => result?.ok && result?.trashed);
+  const settledUploads = uploadResults.filter((result) => (
+    result?.ok
+    && (deleteLocalFiles ? result?.trashed : result?.logged)
+  ));
+
+  const settledCount = (
+    alreadyConfirmed.length
+    + settledExisting.length
+    + settledUploads.length
+  );
 
   const allFilesHandled = (
     skipped.length === 0
     && uploadFailures.length === 0
-    && (trashedExisting.length + trashedUploads.length) === files.length
+    && settledCount === files.length
   );
 
   if (!allFilesHandled) {
@@ -329,11 +418,15 @@ const folderSync = async (
       ok: false,
       error: {
         code: 'FOLDER_SYNC_INCOMPLETE',
-        message: 'Not all files were uploaded and trashed',
+        message: deleteLocalFiles
+          ? 'Not all files were uploaded and trashed'
+          : 'Not all files were uploaded and confirmed',
         details: {
           fileCount: files.length,
-          trashedExistingCount: trashedExisting.length,
-          trashedUploadCount: trashedUploads.length,
+          deleteLocalFiles,
+          alreadyConfirmedCount: alreadyConfirmed.length,
+          settledExistingCount: settledExisting.length,
+          settledUploadCount: settledUploads.length,
           skipped,
           uploadFailures,
         },
@@ -345,8 +438,10 @@ const folderSync = async (
     ok: true,
     data: {
       fileCount: files.length,
-      trashedExistingCount: trashedExisting.length,
-      trashedUploadCount: trashedUploads.length,
+      deleteLocalFiles,
+      alreadyConfirmedCount: alreadyConfirmed.length,
+      settledExistingCount: settledExisting.length,
+      settledUploadCount: settledUploads.length,
     },
   };
 };
@@ -368,6 +463,9 @@ curl -X POST "http://localhost:8000/folderSync" \
     "destinationPayload": {
       "googledriveCredsPayload": { "credsPath": "google" },
       "googledriveFolderId": "123XYZ"
+    },
+    "options": {
+      "deleteLocalFiles": true
     }
   }'
 */
