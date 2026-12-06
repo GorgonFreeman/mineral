@@ -1,12 +1,12 @@
 #!/usr/bin/env node
 // spinOff — scaffolds a new Mineral workspace by copying mineral's own
-// structure into a target directory, then running `npm run dev` there.
+// structure into a target directory, then running `pnpm run dev` there.
 // It is deliberately unopinionated: it only copies the files mineral ships
 // (samples, gitignore, api/_example.js, hosting files) and writes a minimal
 // package.json named after the directory. No bespoke templates.
 //
 // Usage:
-//   npm run spin_off -- <targetDir> [options]
+//   pnpm run spin_off -- <targetDir> [options]
 //   mineral spin_off <targetDir> [options]
 //
 //   <targetDir>   directory to scaffold (default: current directory)
@@ -14,8 +14,8 @@
 // Options:
 //   --name, -n <name>   name for package.json / Hello handler (default: from dir name)
 //   --force, -f         overwrite files that already exist
-//   --no-install        skip npm install
-//   --no-dev            skip running npm run dev (implies --no-install)
+//   --no-install        skip pnpm install
+//   --no-dev            skip running pnpm run dev (implies --no-install)
 //   --help, -h          show help
 
 const fs = require('fs');
@@ -103,12 +103,12 @@ curl -X POST "http://localhost:8000/${ name }Hi"
 const printHelp = () => {
   console.log(`
 Usage:
-  npm run spin_off -- <targetDir> [options]
+  pnpm run spin_off -- <targetDir> [options]
   mineral spin_off <targetDir> [options]
 
 Spins off a new Mineral workspace by copying mineral's structure (samples,
 .gitignore, api/_example.js, hosting files) into <targetDir> and running
-"npm run dev" there.
+"pnpm run dev" there.
 
 Arguments:
   <targetDir>   directory to scaffold. Defaults to the current directory.
@@ -116,12 +116,12 @@ Arguments:
 Options:
   --name, -n <name>   name for package.json / Hello handler (default: from dir name)
   --force, -f         overwrite files that already exist
-  --no-install        skip npm install
-  --no-dev            skip running npm run dev (implies --no-install)
+  --no-install        skip pnpm install
+  --no-dev            skip running pnpm run dev (implies --no-install)
   --help, -h          show this help
 
 Examples:
-  npm run spin_off -- myworkspace
+  pnpm run spin_off -- myworkspace
   mineral spin_off .     # when already cd'd into an empty target dir
 `);
 };
@@ -238,12 +238,12 @@ const runInDir = (command, args, cwd) => new Promise((resolve, reject) => {
   child.on('error', reject);
 });
 
-// `npm run dev` is a long-running watch server — stay attached to it.
+// `pnpm run dev` is a long-running watch server — stay attached to it.
 const runDev = (cwd) => new Promise((resolve) => {
-  const child = spawn('npm', ['run', 'dev'], { cwd, stdio: 'inherit' });
+  const child = spawn('pnpm', ['run', 'dev'], { cwd, stdio: 'inherit' });
   child.on('close', resolve);
   child.on('error', (error) => {
-    console.error(`Failed to start npm run dev: ${ error.message }`);
+    console.error(`Failed to start pnpm run dev: ${ error.message }`);
     resolve();
   });
 });
@@ -297,15 +297,15 @@ const spinOff = async (argv = process.argv.slice(2)) => {
   }
 
   if (!args.install) {
-    console.log('\nSkipped npm install / npm run dev.\n');
+    console.log('\nSkipped pnpm install / pnpm run dev.\n');
     return;
   }
 
   // 5. Get up and running.
   console.log('\nInstalling dependencies...\n');
-  await runInDir('npm', ['install'], target);
+  await runInDir('pnpm', ['install'], target);
 
-  console.log('\nStarting "npm run dev"...\n');
+  console.log('\nStarting "pnpm run dev"...\n');
   await runDev(target);
 };
 

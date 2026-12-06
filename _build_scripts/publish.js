@@ -38,16 +38,16 @@ const bumpPatch = (version) => {
   return [major, minor, patch + 1].join('.');
 };
 
-const npmEnv = () => ({
+const pnpmEnv = () => ({
   ...process.env,
 });
 
 const getPublishedVersion = () => {
   try {
-    return execSync('npm view @foxtware/mineral version', {
+    return execSync('pnpm view @foxtware/mineral version', {
       cwd: mineralRoot,
       encoding: 'utf8',
-      env: npmEnv(),
+      env: pnpmEnv(),
     }).trim();
   } catch {
     return '';
@@ -127,53 +127,54 @@ const applyNpmToken = () => {
 
 const ensureLoggedIn = () => {
   try {
-    const whoami = execSync('npm whoami', {
+    const whoami = execSync('pnpm whoami', {
       cwd: mineralRoot,
       encoding: 'utf8',
       stdio: 'pipe',
-      env: npmEnv(),
+      env: pnpmEnv(),
     }).trim();
-    console.log(`npm whoami: ${ whoami }`);
+    console.log(`pnpm whoami: ${ whoami }`);
   } catch {
     if (process.env.NPM_TOKEN) {
       throw new Error(
-        'NPM_TOKEN is set in mineral/.env but npm whoami failed. Check the token can access @foxtware/mineral.',
+        'NPM_TOKEN is set in mineral/.env but pnpm whoami failed. Check the token can access @foxtware/mineral.',
       );
     }
 
-    console.log('Not logged in to npm. Running `npm login`…');
-    execSync('npm login', {
+    console.log('Not logged in to npm. Running `pnpm login`…');
+    execSync('pnpm login', {
       cwd: mineralRoot,
       stdio: 'inherit',
-      env: npmEnv(),
+      env: pnpmEnv(),
     });
 
     try {
-      execSync('npm whoami', {
+      execSync('pnpm whoami', {
         cwd: mineralRoot,
         encoding: 'utf8',
         stdio: 'pipe',
-        env: npmEnv(),
+        env: pnpmEnv(),
       });
     } catch {
       throw new Error(
-        'Still not logged in to npm. Set NPM_TOKEN in mineral/.env (automation token preferred) or run npm login.',
+        'Still not logged in to npm. Set NPM_TOKEN in mineral/.env (automation token preferred) or run pnpm login.',
       );
     }
   }
 };
 
 const tryPublish = ({ otp } = {}) => {
+  // --no-git-checks: mineral lives in a monorepo subtree, not its own git root.
   const publishCommand = otp
-    ? `npm publish --otp=${ otp }`
-    : 'npm publish';
+    ? `pnpm publish --no-git-checks --otp=${ otp }`
+    : 'pnpm publish --no-git-checks';
 
   try {
     const output = execSync(publishCommand, {
       cwd: mineralRoot,
       encoding: 'utf8',
       stdio: ['inherit', 'pipe', 'pipe'],
-      env: npmEnv(),
+      env: pnpmEnv(),
     });
 
     if (output) {
@@ -247,7 +248,7 @@ const publish = async () => {
         otp = await resolveOtp({ forcePrompt: true, });
         if (!otp) {
           throw new Error(
-            'npm publish requires a one-time password. Use an automation NPM_TOKEN in mineral/.env, or pass --otp=XXXXXX / NPM_OTP=XXXXXX.',
+            'pnpm publish requires a one-time password. Use an automation NPM_TOKEN in mineral/.env, or pass --otp=XXXXXX / NPM_OTP=XXXXXX.',
           );
         }
         attempt -= 1;

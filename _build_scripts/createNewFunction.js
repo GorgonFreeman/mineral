@@ -36,8 +36,8 @@ const printHelp = (context) => {
 
   console.log(`
 Usage:
-  npm run new
-  npm run new -- --dir <apiSubdir> --name <name> [--template <exampleTemplate>] [--commit]
+  pnpm run new
+  pnpm run new -- --dir <apiSubdir> --name <name> [--template <exampleTemplate>] [--commit]
 
 Options:
   --dir, -d       api subdirectory (e.g. peoplevox, shopify). Omit for flat api/ dirs.
@@ -47,9 +47,9 @@ Options:
   --help, -h      show this help
 
 Examples:
-  npm run new -- --dir peoplevox --name orderGet
-  npm run new -- --dir shopify --name pageGet --template getsingle
-  npm run new -- --name geodeBye --template shopify/_example.js
+  pnpm run new -- --dir peoplevox --name orderGet
+  pnpm run new -- --dir shopify --name pageGet --template getsingle
+  pnpm run new -- --name geodeBye --template shopify/_example.js
 `);
 };
 

@@ -49,7 +49,7 @@ This is the usual structure, but it can be altered per platform, if required. If
 ## Doing things
 - If you are being asked to do something that involves using a platform, use this repo's functionality as your first option.
   - Try using curl commands based on the example curl commands documented in comments on the function files.
-  - If the server is not running, start one with `npm run dev` or `npm run serve`.
+  - If the server is not running, start one with `pnpm run dev` or `pnpm run serve`.
 - Where an API functionality is not currently implemented, but fits this repo's mission, create functions for yourself to use, then use those.
 
 ## .yml formatting

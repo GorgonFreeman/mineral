@@ -4,13 +4,13 @@ An everything middleware, centred around easy-to-bring credentials and instantly
 
 ## How to get mineralling
 
-1. From your project, install mineral: `npm i @foxtware/mineral`.
+1. From your project, install mineral: `pnpm add @foxtware/mineral`.
 2. Set up a `.creds.yml` in your project directory, based on mineral's `.creds.yml.sample`. Add the credentials for the platform you want to use.
 3. Add the `dev` command to your project's `package.json`:
 ```
 "dev": "node --watch --watch-path=./api --watch-path=./.creds.yml --watch-path=./.env --watch-path=./hosting node_modules/@foxtware/mineral/server.js --workspace . --api_dirs api"
 ```
-4. Run `npm run dev` to start a server.
+4. Run `pnpm run dev` to start a server.
 5. Use an example curl command from the file whose function you want to use, with the creds path you set up.
 
 ## Key ideas
@@ -67,7 +67,7 @@ Pass `--workspace` to locate `.creds.yml` and `--api_dirs` to serve additional f
 
 ### Hosting
 
-For cloud deploy, workspaces use `hosting/.hosting.yml` and `npm run host` (same `--workspace` / `--api_dirs` flags as dev/serve). See `hosting/.hosting.yml.sample`. 
+For cloud deploy, workspaces use `hosting/.hosting.yml` and `pnpm run host` (same `--workspace` / `--api_dirs` flags as dev/serve). See `hosting/.hosting.yml.sample`. 
 
 In the hosting YML, you can use wrappers which are additional layers to your hosted function. For instance, you may want to require an API key in requests to your middleware while it's live, or, require a hash in the headers that matches a hash of the body. 
 
