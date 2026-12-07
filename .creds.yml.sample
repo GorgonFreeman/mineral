@@ -212,3 +212,6 @@ meta:
   ACCESS_TOKEN: __________________________
   INSTAGRAM_BUSINESS_ACCOUNT_ID: __________
   # API_VERSION: v21.0  # optional; defaults in meta.constants.js
+
+shoplift:
+  API_KEY: sl_live________________________  # Bearer key from Shoplift admin → API Keys
