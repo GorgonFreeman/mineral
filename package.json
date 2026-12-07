@@ -1,6 +1,6 @@
 {
   "name": "@foxtware/mineral",
-  "version": "1.0.11",
+  "version": "1.0.12",
   "bin": {
     "mineral": "bin/mineral.js"
   },
