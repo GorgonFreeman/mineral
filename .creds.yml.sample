@@ -213,5 +213,11 @@ meta:
   INSTAGRAM_BUSINESS_ACCOUNT_ID: __________
   # API_VERSION: v21.0  # optional; defaults in meta.constants.js
 
+tapcart:
+  API_KEY: _______________________________  # Insights / Push; also works for Client if no ACCESS_TOKEN
+  APP_ID: ________________________________
+  # ACCESS_TOKEN: ________________________  # optional Bearer JWT for Client / App Studio APIs
+  # PARTNER_NAME: merchant                  # optional; defaults to merchant for Push
+
 shoplift:
   API_KEY: sl_live________________________  # Bearer key from Shoplift admin → API Keys
