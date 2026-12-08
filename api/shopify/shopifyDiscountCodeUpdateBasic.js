@@ -12,6 +12,7 @@ const {
   valueProvided,
 } = require('../utils');
 const { shopifyClient } = require('./shopify.utils');
+const { shopifyCollectionGet } = require('./shopifyCollectionGet');
 const { shopifyMutationDo } = require('./shopifyMutationDo');
 
 const discountCodeIdentifierValidator = (discountCodeIdentifier) => objHasAny(
@@ -92,6 +93,164 @@ const discountCodeIdFromIdentifier = async (
   };
 };
 
+const collectionGidFromIdentifier = async (
+  credsPayload,
+  collectionIdentifier,
+  {
+    apiVersion,
+  } = {},
+) => {
+
+  const {
+    gid,
+    id,
+    handle,
+  } = collectionIdentifier || {};
+
+  if (gid) {
+    return {
+      ok: true,
+      data: gid,
+    };
+  }
+
+  if (id) {
+    return {
+      ok: true,
+      data: `gid://shopify/Collection/${ id }`,
+    };
+  }
+
+  if (handle) {
+    const collectionResponse = await shopifyCollectionGet(
+      credsPayload,
+      { handle },
+      {
+        apiVersion,
+        attrs: 'id',
+      },
+    );
+    if (!collectionResponse?.ok) {
+      return collectionResponse;
+    }
+
+    const collectionGid = collectionResponse?.data?.id;
+    if (!collectionGid) {
+      return {
+        ok: false,
+        error: {
+          code: 'NOT_FOUND',
+          message: `Collection not found: ${ handle }`,
+        },
+      };
+    }
+
+    return {
+      ok: true,
+      data: collectionGid,
+    };
+  }
+
+  return {
+    ok: false,
+    error: {
+      code: 'INVALID_COLLECTION_IDENTIFIER',
+      message: 'Collection identifier must include handle, id, or gid',
+    },
+  };
+};
+
+const resolveCollectionIdentifierList = async (
+  credsPayload,
+  collectionIdentifiers,
+  {
+    apiVersion,
+  } = {},
+) => {
+
+  if (!Array.isArray(collectionIdentifiers)) {
+    return {
+      ok: true,
+      data: collectionIdentifiers,
+    };
+  }
+
+  const gids = [];
+  for (const collectionIdentifier of collectionIdentifiers) {
+    const gidResponse = await collectionGidFromIdentifier(
+      credsPayload,
+      collectionIdentifier,
+      { apiVersion },
+    );
+    if (!gidResponse?.ok) {
+      return gidResponse;
+    }
+    gids.push(gidResponse.data);
+  }
+
+  return {
+    ok: true,
+    data: gids,
+  };
+};
+
+const resolveBasicCodeDiscountCollections = async (
+  credsPayload,
+  basicCodeDiscount,
+  {
+    apiVersion,
+  } = {},
+) => {
+
+  const collections = basicCodeDiscount?.customerGets?.items?.collections;
+  if (!collections) {
+    return {
+      ok: true,
+      data: basicCodeDiscount,
+    };
+  }
+
+  const resolvedCollections = { ...collections };
+
+  if (collections.add !== undefined) {
+    const addResponse = await resolveCollectionIdentifierList(
+      credsPayload,
+      collections.add,
+      { apiVersion },
+    );
+    if (!addResponse?.ok) {
+      return addResponse;
+    }
+    resolvedCollections.add = addResponse.data;
+  }
+
+  if (collections.remove !== undefined) {
+    const removeResponse = await resolveCollectionIdentifierList(
+      credsPayload,
+      collections.remove,
+      { apiVersion },
+    );
+    if (!removeResponse?.ok) {
+      return removeResponse;
+    }
+    resolvedCollections.remove = removeResponse.data;
+  }
+
+  return {
+    ok: true,
+    data: {
+      ...basicCodeDiscount,
+      customerGets: {
+        ...basicCodeDiscount.customerGets,
+        items: {
+          ...basicCodeDiscount.customerGets.items,
+          collections: resolvedCollections,
+        },
+      },
+    },
+  };
+};
+
 const shopifyDiscountCodeUpdateBasicSingle = async (
   credsPayload,
   discountCodeIdentifier,
@@ -111,7 +270,17 @@ const shopifyDiscountCodeUpdateBasicSingle = async (
     return idResponse;
   }
 
+  const resolvedDiscountResponse = await resolveBasicCodeDiscountCollections(
+    credsPayload,
+    basicCodeDiscount,
+    { apiVersion },
+  );
+  if (!resolvedDiscountResponse?.ok) {
+    return resolvedDiscountResponse;
+  }
+
   const { data: discountCodeId } = idResponse;
+  const { data: resolvedBasicCodeDiscount } = resolvedDiscountResponse;
 
   return shopifyMutationDo(
     credsPayload,
@@ -124,7 +293,7 @@ const shopifyDiscountCodeUpdateBasicSingle = async (
         },
         basicCodeDiscount: {
           type: 'DiscountCodeBasicInput!',
-          value: basicCodeDiscount,
+          value: resolvedBasicCodeDiscount,
         },
       },
       returnSchema: `codeDiscountNode { ${ returnAttrs } }`,
@@ -185,25 +354,23 @@ curl -X POST "http://localhost:8000/shopifyDiscountCodeUpdateBasic" \
   -H "Content-Type: application/json" \
   -d '{
     "credsPayload": { "credsPath": "shopify.staging" },
-    "discountCodeIdentifier": { "discountCodeId": "1730205712456" },
-    "basicCodeDiscount": {
-      "customerGets": {
-        "value": {
-          "percentage": 0.3
-        }
-      }
-    }
-  }'
-
-curl -X POST "http://localhost:8000/shopifyDiscountCodeUpdateBasic" \
-  -H "Content-Type: application/json" \
-  -d '{
-    "credsPayload": { "credsPath": "shopify.staging" },
     "discountCodeIdentifier": { "discountCodeName": "ASH" },
     "basicCodeDiscount": {
       "customerGets": {
         "value": {
           "percentage": 0.3
+        },
+        "items": {
+          "collections": {
+            "add": [
+              { "handle": "discountable-sale" },
+              { "id": 12341234 },
+              { "gid": "gid://shopify/Collection/12341234" }
+            ],
+            "remove": [
+              { "handle": "discountable" }
+            ]
+          }
         }
       }
     }
