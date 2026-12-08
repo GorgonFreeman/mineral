@@ -101,6 +101,13 @@ const collectionGidFromIdentifier = async (
   } = {},
 ) => {
 
+  if (typeof collectionIdentifier === 'string') {
+    return {
+      ok: true,
+      data: collectionIdentifier,
+    };
+  }
+
   const {
     gid,
     id,
