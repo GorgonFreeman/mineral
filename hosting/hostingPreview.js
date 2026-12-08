@@ -1,8 +1,8 @@
 const http = require('http');
 const { createRequire } = require('module');
 const { respondJson, errorToReadable, listenOrOfferKillPort } = require('../server.utils');
-const { getWorkspace, setWorkspace, loadWorkspaceEnv, toAbsolutePath } = require('../api/workspace');
-const { getApiDirs, readCliFlag } = require('../cli');
+const { getWorkspace, setWorkspace, loadWorkspaceEnv } = require('../api/workspace');
+const { getMineralConfig } = require('../cli');
 const { loadHandlers } = require('../server');
 const {
   readHostingYml,
@@ -11,16 +11,7 @@ const {
 } = require('./hosting.utils');
 const { copyCredsToEnv } = require('./copyCredsToEnv');
 
-const getConfig = (options = {}) => ({
-  port: Number(options.port ?? process.env.PORT ?? 8000),
-  workspace: toAbsolutePath(
-    options.workspace
-      ?? readCliFlag('--workspace')
-      ?? process.env.MINERAL_WORKSPACE
-      ?? process.cwd(),
-  ),
-  api_dirs: getApiDirs(options),
-});
+const getConfig = (options = {}) => getMineralConfig(options);
 
 const handlerByRouteName = (handlers) => {
   const byName = new Map();

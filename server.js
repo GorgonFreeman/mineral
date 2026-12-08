@@ -9,23 +9,16 @@ const {
   statusCodeFromResult,
   listenOrOfferKillPort,
 } = require('./server.utils');
-const { getWorkspace, setWorkspace, loadWorkspaceEnv, toAbsolutePath } = require('./api/workspace');
+const { getWorkspace, setWorkspace, loadWorkspaceEnv } = require('./api/workspace');
 const { syncSharedCreds } = require('./api/sharedCreds');
 const { HOSTED } = require('./api/constants');
 const { Timer } = require('./api/utils');
-const { getApiDirs, readCliFlag } = require('./cli');
+const { getMineralConfig } = require('./cli');
 const { getFuncApiConfig } = require('./hosting/hosting.utils');
 const { MINERAL_API_DIR } = require('./hosting/handlerPaths');
 
 const getConfig = (options = {}) => ({
-  port: Number(options.port ?? process.env.PORT ?? 8000),
-  workspace: toAbsolutePath(
-    options.workspace
-      ?? readCliFlag('--workspace')
-      ?? process.env.MINERAL_WORKSPACE
-      ?? process.cwd(),
-  ),
-  api_dirs: getApiDirs(options),
+  ...getMineralConfig(options),
   host_mode: Boolean(options.host_mode),
 });
 
@@ -86,7 +79,17 @@ const directoriesToScan = ({
       : `${ workspace }/${ dir }`
   ));
 
-  return [MINERAL_API_DIR, ...extraDirs];
+  // Skip dirs that resolve to the same place, e.g. workspace api/ when running inside mineral itself.
+  const seen = new Set();
+
+  return [MINERAL_API_DIR, ...extraDirs].filter((dir) => {
+    const realDir = fs.existsSync(dir) ? fs.realpathSync(dir) : dir;
+    if (seen.has(realDir)) {
+      return false;
+    }
+    seen.add(realDir);
+    return true;
+  });
 };
 
 const addHandlerFromFile = (filePath, handlers, apiScanRoot) => {

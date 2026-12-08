@@ -10,13 +10,13 @@
     "access": "public"
   },
   "scripts": {
-    "creds_to_env": "node hosting/copyCredsToEnv.js",
-    "dev": "node --watch --watch-path=./api --watch-path=./server.js --watch-path=./server.utils.js --watch-path=./hosting --watch-path=./.creds.yml server.js",
-    "hosting_preview": "node --watch --watch-path=./api --watch-path=./hosting/.hosting.yml --watch-path=./hosting/wrappers.js --watch-path=./.creds.yml hosting/hostingPreview.js",
-    "tunnel": "ngrok http http://localhost:8000",
-    "new": "node _build_scripts/createNewFunction.js",
-    "spin_off": "node _build_scripts/spinOff.js",
-    "serve": "PORT=8100 node server.js",
+    "dev": "node bin/mineral.js dev",
+    "preview": "node bin/mineral.js preview",
+    "serve": "node bin/mineral.js serve",
+    "new": "node bin/mineral.js new",
+    "tunnel": "node bin/mineral.js tunnel",
+    "creds_to_env": "node bin/mineral.js creds_to_env",
+    "spin_off": "node bin/mineral.js spin_off",
     "start": "node server.js",
     "zip": "sh ../shell_scripts/zip.sh",
     "registry:publish": "node _build_scripts/publish.js"

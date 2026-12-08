@@ -1,6 +1,7 @@
-const { toAbsolutePath, setWorkspace, loadWorkspaceEnv } = require('../api/workspace');
+const fs = require('fs');
+const { setWorkspace, loadWorkspaceEnv } = require('../api/workspace');
 const choicy = require('choicy');
-const { getApiDirs, readCliFlag } = require('../cli');
+const { getMineralConfig } = require('../cli');
 const { loadHandlers } = require('../server');
 const {
   readHostingYml,
@@ -21,15 +22,33 @@ const gcloudRuntimeFromCurrentNode = () => {
   return `nodejs${ major }`;
 };
 
-const getHostConfig = (options = {}) => ({
-  workspace: toAbsolutePath(
-    options.workspace
-      ?? readCliFlag('--workspace')
-      ?? process.env.MINERAL_WORKSPACE
-      ?? process.cwd(),
-  ),
-  api_dirs: getApiDirs(options),
-});
+const getHostConfig = (options = {}) => getMineralConfig(options);
+
+const LOCAL_DEPENDENCY_PREFIXES = [
+  'link:',
+  'file:',
+  'workspace:',
+];
+
+// A workspace linked to local mineral (ulm) can't be deployed: its package.json points at a folder the cloud doesn't have.
+const assertMineralIsPackage = (workspace) => {
+  const packageJsonPath = `${ workspace.replace(/\/$/, '') }/package.json`;
+  if (!fs.existsSync(packageJsonPath)) {
+    return;
+  }
+
+  const { name, dependencies = {}, devDependencies = {} } = JSON.parse(fs.readFileSync(packageJsonPath, 'utf8'));
+  if (name === '@foxtware/mineral') {
+    return;
+  }
+
+  const spec = dependencies['@foxtware/mineral'] ?? devDependencies['@foxtware/mineral'];
+  if (spec && LOCAL_DEPENDENCY_PREFIXES.some((prefix) => spec.startsWith(prefix))) {
+    throw new Error(
+      `@foxtware/mineral is linked locally ("${ spec }"). Switch back to the package before hosting, e.g. pnpm run upm`,
+    );
+  }
+};
 
 const getDeployArgs = () => {
   const args = process.argv.slice(2);
@@ -42,12 +61,12 @@ const getDeployArgs = () => {
       continue;
     }
 
-    if (arg === '--workspace' || arg === '--api_dirs') {
+    if (arg === '--workspace' || arg === '--api_dirs' || arg === '--port') {
       index++;
       continue;
     }
 
-    if (arg.startsWith('--workspace=') || arg.startsWith('--api_dirs=')) {
+    if (arg.startsWith('--workspace=') || arg.startsWith('--api_dirs=') || arg.startsWith('--port=')) {
       continue;
     }
 
@@ -179,6 +198,7 @@ const deployFunction = async ({
 
 const deployFromHostingYml = async (options = {}) => {
   const config = getHostConfig(options);
+  assertMineralIsPackage(config.workspace);
   setWorkspace(config.workspace);
   loadWorkspaceEnv();
 
@@ -273,9 +293,9 @@ const deployFromHostingYml = async (options = {}) => {
 
   console.log(`
 Usage (from workspace repo):
-  mineral host --workspace . --api_dirs api all
-  mineral host --workspace . --api_dirs api function
-  mineral host --workspace . --api_dirs api group
+  mineral host all
+  mineral host function
+  mineral host group
 `);
 };
 

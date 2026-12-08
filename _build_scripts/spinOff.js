@@ -55,7 +55,7 @@ const SAMPLE_DUPLICATES = [
 // --- Workspace-specific files (no mineral equivalent) ------------------------
 
 // package.json is the one file that can't be copied — it must be named after
-// the directory. Scripts point at the installed @foxtware/mineral.
+// the directory. Scripts use the installed @foxtware/mineral's `mineral` bin.
 const packageJson = (name) => JSON.stringify({
   name,
   version: '0.0.1',
@@ -64,12 +64,13 @@ const packageJson = (name) => JSON.stringify({
   type: 'commonjs',
   main: 'hosting/hosted.js',
   scripts: {
-    new: 'node node_modules/@foxtware/mineral/_build_scripts/createNewFunction.js',
-    dev: 'node --watch --watch-path=./api --watch-path=./.creds.yml --watch-path=./.env --watch-path=./hosting node_modules/@foxtware/mineral/server.js --workspace . --api_dirs api',
-    hosting_preview: 'node --watch --watch-path=./api --watch-path=./hosting/.hosting.yml --watch-path=./hosting/wrappers.js --watch-path=./.creds.yml --watch-path=./.env node_modules/@foxtware/mineral/bin/mineral.js hosting_preview --workspace . --api_dirs api',
-    tunnel: 'ngrok http http://localhost:8000',
-    serve: 'PORT=8100 mineral --workspace . --api_dirs api',
-    host: 'mineral host --workspace . --api_dirs api',
+    dev: 'mineral dev',
+    preview: 'mineral preview',
+    serve: 'mineral serve',
+    new: 'mineral new',
+    host: 'mineral host',
+    tunnel: 'mineral tunnel',
+    creds_to_env: 'mineral creds_to_env',
   },
   dependencies: {
     '@foxtware/mineral': `^${ MINERAL_VERSION }`,
@@ -139,9 +140,6 @@ const parseArgs = (argv) => {
 
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i];
-    if (arg === 'spinoff') {
-      continue; // subcommand token when invoked via bin/mineral.js
-    }
     if (arg === '--help' || arg === '-h') {
       args.help = true;
       continue;

@@ -494,9 +494,9 @@ const writeNewFunction = async ({
   return outputPath;
 };
 
-const createNewFunction = async () => {
+const createNewFunction = async (argv = process.argv.slice(2)) => {
   const context = getContext();
-  const cliArgs = parseCliArgs(process.argv.slice(2));
+  const cliArgs = parseCliArgs(argv);
 
   if (cliArgs.help) {
     printHelp(context);
@@ -584,4 +584,10 @@ const createNewFunction = async () => {
   }
 };
 
-createNewFunction();
+module.exports = {
+  createNewFunction,
+};
+
+if (require.main === module) {
+  createNewFunction();
+}

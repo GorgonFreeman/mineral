@@ -6,11 +6,18 @@ An everything middleware, centred around easy-to-bring credentials and instantly
 
 1. From your project, install mineral: `pnpm add @foxtware/mineral`.
 2. Set up a `.creds.yml` in your project directory, based on mineral's `.creds.yml.sample`. Add the credentials for the platform you want to use.
-3. Add the `dev` command to your project's `package.json`:
+3. Add mineral's commands to your project's `package.json`:
+```json
+"scripts": {
+  "dev": "mineral dev",
+  "preview": "mineral preview",
+  "serve": "mineral serve",
+  "new": "mineral new",
+  "host": "mineral host",
+  "tunnel": "mineral tunnel"
+}
 ```
-"dev": "node --watch --watch-path=./api --watch-path=./.creds.yml --watch-path=./.env --watch-path=./hosting node_modules/@foxtware/mineral/server.js --workspace . --api_dirs api"
-```
-4. Run `pnpm run dev` to start a server.
+4. Run `pnpm run dev` to start a server. It restarts when your `api/`, `hosting/`, `.creds.yml` or `.env` change.
 5. Use an example curl command from the file whose function you want to use, with the creds path you set up.
 
 ## Key ideas
@@ -63,11 +70,26 @@ Mineral gets pushed to from a larger repo. Private functions are contained in a 
 
 Mineral is strictly core functionalities, useful for anyone.
 
-Pass `--workspace` to locate `.creds.yml` and `--api_dirs` to serve additional function directories.
+### Commands and config
+
+`mineral <command>` — run `mineral help` for the list (`dev`, `serve`, `preview`, `host`, `new`, `tunnel`, `creds_to_env`, `spin_off`).
+
+The workspace is the directory you run the command from, and `./api` is served if it exists. To change the defaults, add a `mineral.config.js` to the workspace:
+
+```js
+module.exports = {
+  api_dirs: ['api'],  // function directories to serve alongside mineral's own
+  port: 8000,         // dev and preview
+  serve_port: 8100,   // serve
+  watch_paths: [],    // extra paths that restart dev/preview when changed
+};
+```
+
+Flags win over the config: `--workspace`, `--api_dirs a,b`, `--port`.
 
 ### Hosting
 
-For cloud deploy, workspaces use `hosting/.hosting.yml` and `pnpm run host` (same `--workspace` / `--api_dirs` flags as dev/serve). See `hosting/.hosting.yml.sample`. 
+For cloud deploy, workspaces use `hosting/.hosting.yml` and `mineral host all|function|group`. See `hosting/.hosting.yml.sample`. 
 
 In the hosting YML, you can use wrappers which are additional layers to your hosted function. For instance, you may want to require an API key in requests to your middleware while it's live, or, require a hash in the headers that matches a hash of the body. 
 
