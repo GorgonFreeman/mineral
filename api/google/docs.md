@@ -7,3 +7,4 @@ Service account auth via `SERVICE_ACCOUNT_JSON` on the `google` creds path. Uses
 - [Calendar API](https://developers.google.com/workspace/calendar/api/v3/reference)
 - [Analytics Data API](https://developers.google.com/analytics/devguides/reporting/data/v1/rest)
 - [Gmail API](https://developers.google.com/gmail/api/reference/rest) (settings / messages via domain-wide delegation + `subject`)
+- [Admin SDK Directory API](https://developers.google.com/workspace/admin/directory/reference/rest/v1/users) (Workspace users via domain-wide delegation; `subject` must be an admin)

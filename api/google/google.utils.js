@@ -149,6 +149,98 @@ const getGmail = async (
   };
 };
 
+const getGoogleCloudBilling = async (credsPayload) => {
+  const { auth, error } = await getGoogleAuth(credsPayload, {
+    scopes: GOOGLE_SCOPES.cloudBilling,
+  });
+
+  if (error) {
+    return { error };
+  }
+
+  return {
+    client: google.cloudbilling({ version: 'v1', auth }),
+  };
+};
+
+const getGoogleBigquery = async (credsPayload) => {
+  const { auth, error } = await getGoogleAuth(credsPayload, {
+    scopes: GOOGLE_SCOPES.bigquery,
+  });
+
+  if (error) {
+    return { error };
+  }
+
+  return {
+    client: google.bigquery({ version: 'v2', auth }),
+  };
+};
+
+const getGoogleRecommender = async (credsPayload) => {
+  const { auth, error } = await getGoogleAuth(credsPayload, {
+    scopes: GOOGLE_SCOPES.cloudPlatform,
+  });
+
+  if (error) {
+    return { error };
+  }
+
+  return {
+    client: google.recommender({ version: 'v1', auth }),
+  };
+};
+
+// Generic Google Cloud client (cloud-platform scope), e.g. ('cloudfunctions', 'v2')
+const getGoogleCloudClient = async (credsPayload, apiName, version) => {
+  const { auth, error } = await getGoogleAuth(credsPayload, {
+    scopes: GOOGLE_SCOPES.cloudPlatform,
+  });
+
+  if (error) {
+    return { error };
+  }
+
+  return {
+    client: google[apiName]({ version, auth }),
+  };
+};
+
+// Admin SDK Directory API. subject must be a Workspace admin (domain-wide delegation).
+const getGoogleAdminDirectory = async (
+  credsPayload,
+  {
+    subject,
+  } = {},
+) => {
+  const { auth, error } = await getGoogleAuth(credsPayload, {
+    scopes: GOOGLE_SCOPES.adminDirectoryUser,
+    subject,
+  });
+
+  if (error) {
+    return { error };
+  }
+
+  return {
+    client: google.admin({ version: 'directory_v1', auth }),
+  };
+};
+
+// Runs fn over items with limited concurrency
+const mapWithConcurrency = async (items, limit, fn) => {
+  const results = new Array(items.length);
+  let index = 0;
+  const workers = Array.from({ length: Math.min(limit, items.length) }, async () => {
+    while (index < items.length) {
+      const i = index++;
+      results[i] = await fn(items[i], i);
+    }
+  });
+  await Promise.all(workers);
+  return results;
+};
+
 const googleApiCall = async (promiseFn) => {
   try {
     const response = await promiseFn();
@@ -175,6 +267,12 @@ module.exports = {
   getGoogleCalendar,
   getGoogleAnalyticsData,
   getGmail,
+  getGoogleCloudBilling,
+  getGoogleBigquery,
+  getGoogleRecommender,
+  getGoogleCloudClient,
+  getGoogleAdminDirectory,
+  mapWithConcurrency,
   googleApiCall,
   invalidCredsResponse,
 };
