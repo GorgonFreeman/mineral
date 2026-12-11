@@ -227,6 +227,48 @@ const getGoogleAdminDirectory = async (
   };
 };
 
+// Admin SDK Directory API (groups). subject must be a Workspace admin.
+const getGoogleAdminDirectoryGroups = async (
+  credsPayload,
+  {
+    subject,
+  } = {},
+) => {
+  const { auth, error } = await getGoogleAuth(credsPayload, {
+    scopes: GOOGLE_SCOPES.adminDirectoryGroup,
+    subject,
+  });
+
+  if (error) {
+    return { error };
+  }
+
+  return {
+    client: google.admin({ version: 'directory_v1', auth }),
+  };
+};
+
+// Groups Settings API. subject must be a Workspace admin.
+const getGoogleGroupsSettings = async (
+  credsPayload,
+  {
+    subject,
+  } = {},
+) => {
+  const { auth, error } = await getGoogleAuth(credsPayload, {
+    scopes: GOOGLE_SCOPES.groupsSettings,
+    subject,
+  });
+
+  if (error) {
+    return { error };
+  }
+
+  return {
+    client: google.groupssettings({ version: 'v1', auth }),
+  };
+};
+
 // Runs fn over items with limited concurrency
 const mapWithConcurrency = async (items, limit, fn) => {
   const results = new Array(items.length);
@@ -272,6 +314,8 @@ module.exports = {
   getGoogleRecommender,
   getGoogleCloudClient,
   getGoogleAdminDirectory,
+  getGoogleAdminDirectoryGroups,
+  getGoogleGroupsSettings,
   mapWithConcurrency,
   googleApiCall,
   invalidCredsResponse,

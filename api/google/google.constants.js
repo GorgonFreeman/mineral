@@ -9,6 +9,8 @@ const GOOGLE_SCOPES = {
   bigquery: ['https://www.googleapis.com/auth/bigquery'],
   cloudPlatform: ['https://www.googleapis.com/auth/cloud-platform'],
   adminDirectoryUser: ['https://www.googleapis.com/auth/admin.directory.user'],
+  adminDirectoryGroup: ['https://www.googleapis.com/auth/admin.directory.group'],
+  groupsSettings: ['https://www.googleapis.com/auth/apps.groups.settings'],
 };
 
 const MAX_PER_PAGE = 1000;
