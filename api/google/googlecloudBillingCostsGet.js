@@ -11,6 +11,7 @@ const GROUP_COLUMNS = {
   sku: 'sku.description',
   month: 'invoice.month',
   location: 'location.location',
+  resource: 'resource.name', // detailed (resource-level) export only
 };
 
 const exportTableValidator = (table) => typeof table === 'string' && /^[\w-]+\.\w+\.\w+$/.test(table);
