@@ -49,6 +49,18 @@ const peoplevoxGetSingle = async (
 
   const { data } = response;
 
+  const noResults = Array.isArray(data) && data.length === 0;
+
+  if (noResults && id && idName) {
+    return {
+      ok: false,
+      error: {
+        code: 'NOT_FOUND',
+        message: 'No results found',
+      },
+    };
+  }
+
   const multipleResults = Array.isArray(data) && data.length > 1;
 
   if (!multipleResults) {

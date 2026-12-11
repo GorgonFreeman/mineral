@@ -144,7 +144,8 @@ const tryToParseDetailAsCsv = async (state) => {
   try {
     const parsed = await csvtojson().fromString(Detail);
 
-    if (parsed.length || !Detail.trim()) {
+    // A quoted header row with no data rows is an empty result, not a message
+    if (parsed.length || !Detail.trim() || Detail.startsWith('"')) {
       parsedDetail = parsed;
     }
   } catch (error) {
