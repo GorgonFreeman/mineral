@@ -2,7 +2,6 @@
 
 const { execFile } = require('child_process');
 const { promisify } = require('util');
-const { v4: uuidv4 } = require('uuid');
 const crypto = require('crypto');
 const { OAUTH_CONNECT_URL, OAUTH_ALL_SCOPES } = require('./etsy.constants');
 const { credsValidator } = require('../validators');
@@ -75,7 +74,7 @@ const etsyAuthorizationCodeRequest = async (
     };
   }
 
-  const state = uuidv4();
+  const state = crypto.randomUUID();
   const { codeVerifier, codeChallenge } = generatePkce();
 
   const url = buildAuthorizationUrl({
