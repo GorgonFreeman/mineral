@@ -5,6 +5,7 @@ const GOOGLE_SCOPES = {
   analytics: ['https://www.googleapis.com/auth/analytics'],
   gmailSettings: ['https://www.googleapis.com/auth/gmail.settings.basic'],
   gmailReadonly: ['https://www.googleapis.com/auth/gmail.readonly'],
+  gmailSettingsSharing: ['https://www.googleapis.com/auth/gmail.settings.sharing'],
   cloudBilling: ['https://www.googleapis.com/auth/cloud-billing.readonly'],
   bigquery: ['https://www.googleapis.com/auth/bigquery'],
   cloudPlatform: ['https://www.googleapis.com/auth/cloud-platform'],
