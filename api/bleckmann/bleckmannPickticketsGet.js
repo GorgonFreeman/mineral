@@ -2,16 +2,18 @@
 
 const { credsValidator } = require('../validators');
 const { ArgsWarden } = require('../utils');
-const { MAX_PER_PAGE } = require('../bleckmann/bleckmann.constants');
-const { bleckmannClient } = require('../bleckmann/bleckmann.utils');
+const { bleckmannGet, bleckmannGetter } = require('../bleckmann/bleckmannGet');
 
 const argsWarden = new ArgsWarden([
   ['credsPayload', credsValidator],
 ]);
 
 const bleckmannPickticketsGet = async (
+  returnGetter,
+
   credsPayload,
   {
+    // Date-times are ISO 8601 without fractional seconds
     createdFrom,
     createdTo,
     shippedFrom,
@@ -20,8 +22,7 @@ const bleckmannPickticketsGet = async (
     status = 'ANY',
     reference,
     customerReference,
-    perPage = MAX_PER_PAGE,
-    fetchClient = bleckmannClient,
+    ...getterOptions
   } = {},
 ) => {
 
@@ -32,11 +33,11 @@ const bleckmannPickticketsGet = async (
     return rejectResponse;
   }
 
-  return fetchClient.fetch({
-    requestPayload: {
-      url: '/warehousing/picktickets',
+  const getterArgs = [
+    credsPayload,
+    '/warehousing/picktickets',
+    {
       params: {
-        limit: perPage,
         ...(createdFrom && { createdFrom }),
         ...(createdTo && { createdTo }),
         ...(shippedFrom && { shippedFrom }),
@@ -45,12 +46,13 @@ const bleckmannPickticketsGet = async (
         ...(reference && { reference }),
         ...(customerReference && { customerReference }),
       },
+      ...getterOptions,
     },
-    context: {
-      credsPayload,
-      resultPath: 'data',
-    },
-  });
+  ];
+
+  return returnGetter
+    ? bleckmannGetter(...getterArgs)
+    : bleckmannGet(...getterArgs);
 };
 
 const funcApiConfig = {
@@ -58,7 +60,8 @@ const funcApiConfig = {
 };
 
 module.exports = {
-  bleckmannPickticketsGet,
+  bleckmannPickticketsGet: (...args) => bleckmannPickticketsGet(false, ...args),
+  bleckmannPickticketsGetter: (...args) => bleckmannPickticketsGet(true, ...args),
   funcApiConfig,
 };
 
@@ -67,6 +70,16 @@ curl -X POST "http://localhost:8000/bleckmannPickticketsGet" \
   -H "Content-Type: application/json" \
   -d '{
     "credsPayload": { "credsPath": "bleckmann" },
-    "options": { "perPage": 20 }
+    "options": { "perPage": 20, "limit": 20 }
+  }'
+
+curl -X POST "http://localhost:8000/bleckmannPickticketsGet" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "credsPayload": { "credsPath": "bleckmann" },
+    "options": {
+      "createdFrom": "2026-12-14T00:00:00Z",
+      "createdTo": "2026-12-15T00:00:00Z"
+    }
   }'
 */
