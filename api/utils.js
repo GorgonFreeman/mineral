@@ -1070,35 +1070,42 @@ const arrayToChunks = (array, chunkSize, { chunkBy } = {}) => {
   // Use bin-packing algorithm to group items into almost the fewest chunks possible.
 
   // 1. Form groups by chunkBy value.
+  const groupsObject = arrayToObject(array, chunkBy);
+  const groups = Object.values(groupsObject);
 
   // 2. Break up any oversized groups.
-
-  // 3. Order groups by size.
-
-  // 4. Try to fit each group into each chunk, starting with the largest group.
-
-  const sortedArray = simpleSort(array, chunkBy);
-  const chunks = [];
-  let currentChunk = [];
-  let currentGroupValue = null;
-
-  for (const item of sortedArray) {
-    const itemGroupValue = item[chunkBy];
-
-    const shouldStartNewChunk =
-      currentChunk.length >= chunkSize && itemGroupValue !== currentGroupValue;
-
-    if (shouldStartNewChunk && currentChunk.length > 0) {
-      chunks.push(currentChunk);
-      currentChunk = [];
+  const rightSizedGroups = [];
+  for (const group of groups) {
+    if (group.length > chunkSize) {
+      const groupChunks = arrayToChunks(group, chunkSize);
+      rightSizedGroups.push(...groupChunks);
+    } else {
+      rightSizedGroups.push(group);
     }
-
-    currentChunk.push(item);
-    currentGroupValue = itemGroupValue;
   }
 
-  if (currentChunk.length > 0) {
-    chunks.push(currentChunk);
+  // 3. Order groups by size.
+  const sortedGroups = simpleSort(rightSizedGroups, 'length', { reverse: true });
+
+  // 4. Try to fit each group into each chunk, starting with the largest group.
+  const chunks = [];
+  
+  for (const group of sortedGroups) {
+    
+    let placed = false;
+
+    for (const chunk of chunks) {
+      if (chunk.length + group.length <= chunkSize) {
+        chunk.push(...group);
+        placed = true;
+        break;
+      }
+    }
+
+    if (!placed) {
+      chunks.push(group);
+    }
+    
   }
 
   return chunks;
