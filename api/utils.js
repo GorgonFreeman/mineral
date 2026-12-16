@@ -1087,7 +1087,7 @@ const arrayToChunks = (array, chunkSize, { chunkBy } = {}) => {
   // 3. Order groups by size.
   const sortedGroups = simpleSort(rightSizedGroups, 'length', { reverse: true });
 
-  // 4. Try to fit each group into each chunk, starting with the largest group.
+  // 4. Put each group into the first chunk with room, starting with the largest group.
   const chunks = [];
   
   for (const group of sortedGroups) {
