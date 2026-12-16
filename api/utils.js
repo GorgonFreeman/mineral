@@ -1044,8 +1044,13 @@ const operationQueueRunner = async (func, payloads, { queueRunOptions = {} } = {
 };
 
 const simpleSort = (arr, prop, { reverse } = {}) => {
+  // Numbers compare numerically, strings compare naturally ('9' before '10')
+  const compare = (a, b) => (typeof a === 'string' || typeof b === 'string')
+    ? String(a).localeCompare(String(b), undefined, { numeric: true })
+    : a - b;
+
   return [...arr].sort((a, b) =>
-    reverse ? b[prop] - a[prop] : a[prop] - b[prop],
+    reverse ? compare(b[prop], a[prop]) : compare(a[prop], b[prop]),
   );
 };
 
