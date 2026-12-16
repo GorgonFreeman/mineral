@@ -1067,6 +1067,16 @@ const arrayToChunks = (array, chunkSize, { chunkBy } = {}) => {
     return chunks;
   }
 
+  // Use bin-packing algorithm to group items into almost the fewest chunks possible.
+
+  // 1. Form groups by chunkBy value.
+
+  // 2. Break up any oversized groups.
+
+  // 3. Order groups by size.
+
+  // 4. Try to fit each group into each chunk, starting with the largest group.
+
   const sortedArray = simpleSort(array, chunkBy);
   const chunks = [];
   let currentChunk = [];
