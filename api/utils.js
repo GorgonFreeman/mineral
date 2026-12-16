@@ -1504,6 +1504,19 @@ const objectToArray = (object, { keyProp } = {}) => {
   }));
 };
 
+const arrayToObject = (array, keyPropOrFunc) => {
+  const getKey = typeof keyPropOrFunc === 'function'
+    ? keyPropOrFunc
+    : (item) => item?.[keyPropOrFunc];
+
+  return array.reduce((object, item) => {
+    const key = getKey(item);
+    object[key] = object[key] || [];
+    object[key].push(item);
+    return object;
+  }, {});
+};
+
 const objectMatchesPartial = (object, partial) => {
   if (object === partial) {
     return true;
@@ -1797,6 +1810,7 @@ module.exports = {
   gidToId,
   valueProvided,
   objectToArray,
+  arrayToObject,
   objectMatchesPartial,
   oneFromManyResponse,
   surveyObject,
