@@ -304,6 +304,7 @@ const customFetch = async (url, {
 
   verbose,
   omitRequestId = false,
+  maxRetries = 5,
 } = {}) => {
 
   if (!omitRequestId && !headers['x-request-id']) {
@@ -337,7 +338,6 @@ const customFetch = async (url, {
 
   let cooldown = 3000;
   let retryAttempt = 0;
-  const maxRetries = 5;
   const retryStatuses = new Set([408, 429, 500, 502, 503, 504]);
 
   while (true) {
