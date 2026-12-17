@@ -87,17 +87,60 @@ const useSoapEnvelope = async (state) => {
   };
 };
 
+// Failed requests carry a raw Error, HTML or SOAP fault in error.details - give them a code and a readable message
+const describeFailedFetch = (state) => {
+  const { response } = state;
+
+  if (response?.ok !== false || response.error?.message) {
+    return {};
+  }
+
+  const { code, details } = response.error || {};
+  const isError = details instanceof Error;
+  const faultString = details?.['soap:Envelope']?.['soap:Body']?.['soap:Fault']?.faultstring;
+
+  const message = isError
+    ? [details.message, details.cause?.code || details.cause?.message].filter(Boolean).join(': ')
+    : faultString || (typeof details === 'string' && details.slice(0, 200)) || 'Peoplevox request failed';
+
+  return {
+    response: {
+      error: {
+        ...response.error,
+        // fetch throws TypeErrors for network failures; anything else thrown is the response not parsing
+        code: code || (isError ? (details.name === 'TypeError' ? 'NETWORK_ERROR' : 'RESPONSE_PARSE_ERROR') : 'PEOPLEVOX_HTTP_ERROR'),
+        message,
+      },
+    },
+  };
+};
+
 const stripEnvelope = (state) => {
   const { response, context } = state;
   const { action } = context;
 
-  if (!response?.data) {
+  if (!response?.ok) {
     return {};
+  }
+
+  const result = response.data?.['soap:Envelope']?.['soap:Body']?.[`${ action }Response`]?.[`${ action }Result`];
+
+  // A 200 with no result (an HTML page, an empty body) means Peoplevox didn't do anything
+  if (!result) {
+    return {
+      response: {
+        ok: false,
+        error: {
+          code: 'PEOPLEVOX_NO_RESULT',
+          message: `Peoplevox returned no ${ action } result`,
+        },
+      },
+    };
   }
 
   return {
     response: {
-      data: response.data?.['soap:Envelope']?.['soap:Body']?.[`${ action }Response`]?.[`${ action }Result`],
+      data: result,
     },
   };
 };
@@ -120,6 +163,8 @@ const rejectNegativeResponseId = (state) => {
       ok: false,
       data,
       error: {
+        code: 'PEOPLEVOX_ERROR',
+        message: data.Detail,
         detail: data.Detail,
       },
     },
@@ -205,6 +250,7 @@ const peoplevoxClient = new FetchClient({
     resolveCreds,
     useSoapEnvelope,
     'fetch',
+    describeFailedFetch,
     stripEnvelope,
     rejectNegativeResponseId,
     tryToParseDetailAsCsv,
