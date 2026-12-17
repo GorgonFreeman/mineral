@@ -15,10 +15,12 @@ const threeclicksGetPacket = async (
   {
     params,
     page = '1',
+    limit = '100',
   } = {},
 ) => {
   const paramsWithPage = {
     ...params,
+    limit: String(limit),
     page: String(page),
   };
 
