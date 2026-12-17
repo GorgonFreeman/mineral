@@ -12,6 +12,8 @@ const threeclicksStylesGet = async (
   credsPayload,
   {
     mode = 'all',
+    lastUpdatedAtFrom,
+    lastUpdatedAtTo,
     ...getterOptions
   } = {},
 ) => {
@@ -24,7 +26,11 @@ const threeclicksStylesGet = async (
   }
 
   return threeclicksGet(credsPayload, '/search/advanced/style', {
-    params: { mode },
+    params: {
+      mode,
+      ...lastUpdatedAtFrom ? { last_updated_at_from: lastUpdatedAtFrom.toString() } : {},
+      ...lastUpdatedAtTo ? { last_updated_at_to: lastUpdatedAtTo.toString() } : {},
+    },
     ...getterOptions,
   });
 };
@@ -43,5 +49,14 @@ curl -X POST "http://localhost:8000/threeclicksStylesGet" \
   -H "Content-Type: application/json" \
   -d '{
     "credsPayload": { "credsPath": "threeclicks" }
+  }'
+
+curl -X POST "http://localhost:8000/threeclicksStylesGet" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "credsPayload": { "credsPath": "threeclicks" },
+    "options": {
+      "lastUpdatedAtFrom": "1797468900"
+    }
   }'
 */
