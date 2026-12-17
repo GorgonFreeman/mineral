@@ -57,6 +57,9 @@ const peoplevoxOrderItemEdit = async (
   {
     fetchClient = peoplevoxClient,
     action,
+    // Keep each order's items in the same request, so a failed request can't
+    // leave an order with only some of its items
+    chunkBy = 'SalesOrderNumber',
     queueRunOptions,
   } = {},
 ) => {
@@ -72,7 +75,11 @@ const peoplevoxOrderItemEdit = async (
   const itemPayloads = ensureArray(itemPayload);
 
   const buckets = groupObjectsByFields(itemPayloads);
-  const chunksByBucket = buckets.map((bucket) => arrayToChunks(bucket, MAX_REQUEST_ITEMS));
+  const chunksByBucket = buckets.map((bucket) => arrayToChunks(
+    bucket,
+    MAX_REQUEST_ITEMS,
+    { ...chunkBy ? { chunkBy } : {} },
+  ));
   const chunks = chunksByBucket.flat();
 
   return actionSingleOrMultiple(
