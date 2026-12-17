@@ -473,7 +473,7 @@ const pathAsArray = (path) => {
   let nodes = Array.isArray(path) 
     ? path.map(node => {
       try {
-        return node.split('.');
+        return (typeof node === 'number' ? String(node) : node).split('.');
       } catch (err) {
         return null;
       }
@@ -1049,7 +1049,11 @@ const simpleSort = (arr, prop, { reverse } = {}) => {
     ? String(a).localeCompare(String(b), undefined, { numeric: true })
     : a - b;
 
+  // Items without a value go last, whichever direction
+  const missing = (item) => item[prop] == null || Number.isNaN(item[prop]);
+
   return [...arr].sort((a, b) =>
+    missing(a) || missing(b) ? missing(a) - missing(b) :
     reverse ? compare(b[prop], a[prop]) : compare(a[prop], b[prop]),
   );
 };
@@ -1770,7 +1774,8 @@ const ok = (data, options = {}) => ({
 
 const fail = (error, options = {}) => ({
   ok: false,
-  error: typeof error === 'object' && error ? error : { message: error },
+  error: error instanceof Error ? { ...error, message: error.message }
+    : typeof error === 'object' && error ? error : { message: error },
   ...options,
 });
 
